@@ -15,6 +15,10 @@
   <img alt="License: MIT (KAMO sources)" src="https://img.shields.io/badge/license-MIT-green">
 </p>
 
+<p align="center">
+  <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+</p>
+
 > [!IMPORTANT]
 > **KAMO-EU is a beta port of KAMO to the European ROM of Kirby & The Amazing Mirror
 > (En,Fr,De,Es,It, game code B8KP). There is no official release yet: expect rough edges.**
