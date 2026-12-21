@@ -1,7 +1,7 @@
 # Checks every pull request (and main) on GitHub's machines. The game itself cannot be built
 # here: that needs the ROM, and the ROM never leaves a player's PC. So this checks what can be
 # checked without it: the repository holds no game content, every patch still applies to the
-# submodule it targets, and the tool scripts parse. Contributors still run tools/kamo_test.ps1
+# vendored copy it targets, and the tool scripts parse. Contributors still run tools/kamo_test.ps1
 # on their own PC with their own ROM.
 name: Checks
 
@@ -54,14 +54,27 @@ jobs:
         run: |
           # Only the copies KAMO patches; GBARecomp's other nested ones are not needed here.
           apply() {  # name, checkout: the series in order, as recomp/CMakeLists.txt applies it
-            local n=0
-            for p in $(ls recomp/patches/"$1"-*.patch 2>/dev/null | sort); do
-              git -C "$2" apply --reverse --check "$GITHUB_WORKSPACE/$p" >/dev/null 2>&1 || \
-              git -C "$2" apply --whitespace=nowarn "$GITHUB_WORKSPACE/$p" \
-                || { echo "::error file=$p::does not apply to $2"; exit 1; }
-              n=$((n + 1))
+            local patches
+            patches=($(ls recomp/patches/"$1"-*.patch 2>/dev/null | sort))
+            local count=${#patches[@]}
+            # As in kamo_apply_patches: later patches may change lines next to an earlier
+            # one, so the newest patch that reverse-applies marks how far the series is
+            # already applied; only the patches after it are applied.
+            local first=$count i=$((count - 1))
+            while [ "$i" -ge 0 ]; do
+              if git -C "$2" apply --reverse --check "$GITHUB_WORKSPACE/${patches[$i]}" >/dev/null 2>&1; then
+                first=$((i + 1))
+                break
+              fi
+              i=$((i - 1))
             done
-            echo "$1: $n patches apply"
+            i=$first
+            while [ "$i" -lt "$count" ]; do
+              git -C "$2" apply --whitespace=nowarn "$GITHUB_WORKSPACE/${patches[$i]}" \
+                || { echo "::error file=${patches[$i]}::does not apply to $2"; exit 1; }
+              i=$((i + 1))
+            done
+            echo "$1: $((count - first)) of $count patches applied now, $first already present"
           }
           apply gbarecomp external/gbarecomp
           apply recomp-net external/gbarecomp/external/recomp-net
