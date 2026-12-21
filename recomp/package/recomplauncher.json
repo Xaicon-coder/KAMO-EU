@@ -17,5 +17,22 @@
   "start": {
     "program": ["KAMO.exe"],
     "args": ["--use-rom", "{input:game}"]
+  },
+  "saves": [
+    "{data}/saves",
+    "{data}/kamo.ini",
+    "{data}/rom.cfg",
+    "{data}/keybinds.ini",
+    "{data}/input.ini",
+    "{data}/netplay"
+  ],
+  "config": [
+    { "format": "ini", "file": [{ "path": "{data}/kamo.ini" }], "ensure": { "[kamo]/scale": "3", "[kamo]/volume": "10", "[kamo]/input_delay": "0", "[kamo]/copy_online_progress": "1" } },
+    { "format": "ini", "file": [{ "path": "{data}/rom.cfg" }], "ensure": {} },
+    { "format": "ini", "file": [{ "path": "{data}/keybinds.ini" }], "ensure": {} },
+    { "format": "ini", "file": [{ "path": "{data}/input.ini" }], "ensure": {} }
+  ],
+  "folders": {
+    "logs": [{ "path": "{data}/netplay" }]
   }
 }

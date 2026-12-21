@@ -117,8 +117,10 @@ if (Want "peers4") {
     New-Item -ItemType Directory -Force $dir | Out-Null
     $ps = @()
     $session = Get-Random -Minimum 1000 -Maximum 99999
+    $peersOldVideo = $env:SDL_VIDEODRIVER
+    $env:SDL_VIDEODRIVER = "windows"
     foreach ($i in 0..3) {
-        $a = @("--rom", "`"$rom`"", "--frames", "900", "--netplay-players", "4",
+        $a = @("--rom", "`"$rom`"", "--frames", "900", "--no-window", "--netplay-players", "4",
                "--netplay-seat", "$i", "--netplay-session", "$session",
                "--netplay-bind", "127.0.0.1:$(7845 + $i)", "--netplay-checkpoint", "`"$dir\p$i.paired`"")
         if ($i -gt 0) { $a += @("--netplay-peer", "127.0.0.1:7845") }
@@ -126,6 +128,7 @@ if (Want "peers4") {
             -RedirectStandardError "$dir\e$i.txt" -RedirectStandardOutput "$dir\o$i.txt"
     }
     $ps | Wait-Process -Timeout 300 -ErrorAction SilentlyContinue
+    $env:SDL_VIDEODRIVER = $peersOldVideo
     $codes = $ps | ForEach-Object { if ($_.HasExited) { $_.ExitCode } else { $_.Kill(); "timeout" } }
     $hashes = Get-ChildItem "$dir\*.paired" -ErrorAction SilentlyContinue | ForEach-Object { (Get-FileHash $_).Hash } | Sort-Object -Unique
     $ok = ($codes | Where-Object { $_ -ne 0 }).Count -eq 0 -and (Get-ChildItem "$dir\*.paired").Count -eq 4 -and @($hashes).Count -eq 1

@@ -3,6 +3,18 @@
 KAMO runs Kirby & The Amazing Mirror as a static recompilation on GBARecomp. The interpreter-based
 runtime used up to 0.1.x was retired in 0.2.x.
 
+## KAMO-EU 1.0.0 release gates
+
+- [x] RecompLauncher manifest passes the schema and the Windows package ships it at zip root.
+- [x] RecompLauncher data uses `RECOMPLAUNCHER_DATA` instead of files under the executable install.
+- [x] RecompLauncher save, settings and log paths are declared for backup and uninstall handling.
+- [x] The complete automated suite passes: boot, link2, link4, subgames, net-delay,
+  net-rollback and peers4.
+- [ ] Existing player data is migrated safely when started through RecompLauncher.
+- [ ] A real 3–4-player match is verified between separate PCs.
+- [ ] A portable release is package-tested together with a standalone start without the launcher.
+- [ ] The final stable release is published as a full GitHub release, not a pre-release.
+
 ## 1. The game on PC
 
 - [x] Game recompiled to C++ from the player's own ROM; nothing generated is committed

@@ -242,8 +242,51 @@ int main(int argc, char** argv) {
     static const std::string self_dir = kamo::executable_path().parent_path().string();
     if (!self_dir.empty()) options.config_dir = self_dir.c_str();
 #endif
-    const auto dir = gbarecomp::player_config_directory(options, argv[0]);
+    const auto dir = [&options, argv] {
+#if defined(_WIN32)
+        if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data)
+            return std::filesystem::absolute(std::filesystem::u8path(data)).lexically_normal();
+#else
+        if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data)
+            return std::filesystem::absolute(std::filesystem::u8path(data)).lexically_normal();
+#endif
+        return gbarecomp::player_config_directory(options, argv[0]);
+    }();
     install_crash_notes(dir);
+
+    // RecompLauncher owns {install}/recompdata and passes it here. Copy known player data once
+    // from the old portable/exe directory, but never overwrite anything already in {data}.
+    if (const char* launcher_data = std::getenv("RECOMPLAUNCHER_DATA");
+        launcher_data && *launcher_data) {
+        const auto old_dir = gbarecomp::player_config_directory(options, argv[0]);
+        if (old_dir != dir) {
+            static const char* kMigrationFiles[] = {
+                "kamo.ini", "rom.cfg", "keybinds.ini", "input.ini"
+            };
+            std::error_code migration_ec;
+            std::filesystem::create_directories(dir, migration_ec);
+            for (const char* name : kMigrationFiles) {
+                const auto from = old_dir / name;
+                const auto to = dir / name;
+                if (!std::filesystem::exists(to, migration_ec) &&
+                    std::filesystem::is_regular_file(from, migration_ec))
+                    std::filesystem::copy_file(from, to, migration_ec);
+            }
+            const auto from_saves = old_dir / "saves";
+            const auto to_saves = dir / "saves";
+            if (std::filesystem::is_directory(from_saves, migration_ec) &&
+                !std::filesystem::exists(to_saves, migration_ec))
+                std::filesystem::copy(from_saves, to_saves,
+                    std::filesystem::copy_options::recursive, migration_ec);
+            const auto from_netplay = old_dir / "netplay";
+            const auto to_netplay = dir / "netplay";
+            if (std::filesystem::is_directory(from_netplay, migration_ec) &&
+                !std::filesystem::exists(to_netplay, migration_ec))
+                std::filesystem::copy(from_netplay, to_netplay,
+                    std::filesystem::copy_options::recursive, migration_ec);
+        }
+    }
+
     use_gamepad_mappings(dir);
     // Before any window: the graphics device chosen in Options (the menu and the game).
     kamo::apply_gpu_choice(kamo::load_settings(dir).gpu, false);
