@@ -2,7 +2,8 @@ KAMO-EU = Kirby & The Amazing Mirror + Online (European version, beta)
 A native PC version of the European game (B8KP) with online co-op for up to four players.
 https://github.com/Xaicon-coder/KAMO-EU
 
-This is a beta port of KAMO (https://github.com/OmegaElMegadivo/KAMO) to the European ROM.
+This is a beta European adaptation of the original USA KAMO project
+(https://github.com/OmegaElMegadivo/KAMO) to the European ROM.
 There is no official release yet; expect rough edges.
 
 You need your own dump of Kirby & The Amazing Mirror (Europe) (En,Fr,De,Es,It) (.gba,

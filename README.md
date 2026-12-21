@@ -20,8 +20,10 @@
 </p>
 
 > [!IMPORTANT]
-> **KAMO-EU is a beta port of KAMO to the European ROM of Kirby & The Amazing Mirror
-> (En,Fr,De,Es,It, game code B8KP). There is no official release yet: expect rough edges.**
+> **KAMO-EU is a beta European adaptation of the original USA KAMO project
+> ([OmegaElMegadivo/KAMO](https://github.com/OmegaElMegadivo/KAMO)) to Kirby & The Amazing
+> Mirror (Europe, En,Fr,De,Es,It, game code B8KP). There is no official release yet: expect
+> rough edges.**
 >
 > KAMO-EU does not include the game. You need your own legally dumped ROM of **Kirby & The
 > Amazing Mirror (Europe, En,Fr,De,Es,It)** (SHA-1
@@ -29,8 +31,8 @@
 > project, not affiliated with, endorsed or sponsored by Nintendo or HAL Laboratory. Kirby and
 > all related names are trademarks of their respective owners.
 >
-> This fork is based on the original [KAMO](https://github.com/OmegaElMegadivo/KAMO) by
-> OmegaElMegadivo, adapted to the European ROM.
+> This fork adapts the original USA [KAMO](https://github.com/OmegaElMegadivo/KAMO) project by
+> OmegaElMegadivo to the European ROM.
 
 ## About
 
