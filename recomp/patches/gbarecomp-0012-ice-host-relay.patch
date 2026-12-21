@@ -1,0 +1,172 @@
+--- a/src/runtime/launcher_netplay_seam.h
++++ b/src/runtime/launcher_netplay_seam.h
+@@ -2,6 +2,11 @@
+ // Included only by the shared launcher adapter when its backend is linked.
+ #include "multiplayer_launch.h"
+ #include "recomp_netplay_host.h"
++#if __has_include("recomp_net/lobby_client.h")
++#include "recomp_net/host_ice.h"
++#include "recomp_net/lobby_client.h"
++#define GBARECOMP_SEAM_HAS_ICE_HANDOVER 1
++#endif
+ #include <algorithm>
+ #include <cstdio>
+ #include <stdexcept>
+@@ -133,6 +138,37 @@
+     }
+ #endif
+ }
++#if defined(GBARECOMP_SEAM_HAS_ICE_HANDOVER) && defined(RECOMP_LAUNCHER_HAS_HOST_RELAY_ICE)
++// Host relay over ICE: take the agents the waiting room connected from the
++// lobby client. Call before rnet_lobby_clear_launch_pending(). The lobby names
++// a guest by its lobby seat; the session by its session slot (the host is slot
++// 0, the others follow in lobby-seat order: slot_port[slot] is the seat).
++inline std::shared_ptr<gbarecomp::GbaNetplayIceHandover> take_ice_handover(
++        const RecompLauncherCNetplayLaunch& selected,int players) {
++    auto ice=std::make_shared<gbarecomp::GbaNetplayIceHandover>();
++    ice->destroy_agent=[](void* agent) { rnet_host_ice_destroy_agent(static_cast<RNetIceAgent*>(agent)); };
++    if (selected.local_slot!=0) {
++        ice->guest_agent=rnet_lobby_ice_take_guest_agent();
++        if (!ice->guest_agent) throw std::runtime_error("no connection to the host (ICE)");
++        return ice;
++    }
++    RNetLobbyIceSeat taken[RECOMP_LAUNCHER_NETPLAY_MAX_MEMBERS+1]{};
++    const int n=rnet_lobby_ice_take_hub(taken,static_cast<int>(sizeof(taken)/sizeof(taken[0])));
++    for (int i=0;i<n;++i) {
++        int slot=-1;
++        if (selected.slot_port_valid) {
++            for (int s=1;s<players;++s) if (selected.slot_port[s]==taken[i].lobby_slot) slot=s;
++        } else if (taken[i].lobby_slot>0 && taken[i].lobby_slot<players) {
++            slot=taken[i].lobby_slot;
++        }
++        ice->seats.push_back({slot,taken[i].agent});
++        if (slot<0) throw std::runtime_error("a player's ICE link has no seat in this match");
++    }
++    if (n<1 || n+1!=players) throw std::runtime_error("not every player is connected to the host (ICE)");
++    return ice;
++}
++#endif
++
+ inline void accept_netplay(const RecompLauncherCNetplayLaunch& selected,const gbarecomp::RunOptions& opts) {
+     if (!opts.netplay) return;
+     auto& launch=*opts.netplay;
+@@ -162,6 +198,11 @@
+     // The launch's own transport statement: online rooms dial the lobby UDP
+     // relay; its absence with 3+ seats is a host-relayed LAN star.
+     launch.force_input_relay=selected.force_input_relay!=0;
++    // A handover from an earlier launch that never ran is destroyed here.
++    launch.ice.reset();
++#if defined(GBARECOMP_SEAM_HAS_ICE_HANDOVER) && defined(RECOMP_LAUNCHER_HAS_HOST_RELAY_ICE)
++    if (selected.transport_ice_hub) launch.ice=take_ice_handover(selected,players);
++#endif
+     compact_netplay_ports(selected,launch.player_count,launch);
+     launch.pump_lobby=[] {
+         if (auto* callbacks=recomp_netplay_host_callbacks(); callbacks && callbacks->pump)
+--- a/src/runtime/multiplayer_launch.cpp
++++ b/src/runtime/multiplayer_launch.cpp
+@@ -33,10 +33,14 @@
+     // A pair host may listen passively; a star hub never has a peer; every
+     // relayed seat and every guest dials an explicit endpoint.
+     const auto transport=gba_netplay_transport(l);
+-    const bool peer_optional=transport==GbaNetplayTransport::Hub ||
++    // Over ICE nothing is bound or dialled: the connected agents replace both.
++    const bool ice=transport==GbaNetplayTransport::IceHub || transport==GbaNetplayTransport::IceGuest;
++    const bool ice_ok=!ice || (l.ice && (transport==GbaNetplayTransport::IceHub ?
++        l.ice->seats.size()+1==l.player_count : l.ice->guest_agent!=nullptr));
++    const bool peer_optional=ice || transport==GbaNetplayTransport::Hub ||
+         (transport==GbaNetplayTransport::Pair && l.local_seat==0);
+     if (!l.enabled || l.local_seat>=l.player_count || !l.session_id || l.input_delay<2 || l.input_delay>20 ||
+-        l.prediction<6 || l.prediction>16 || l.bind_endpoint.empty() ||
++        l.prediction<6 || l.prediction>16 || (!ice && l.bind_endpoint.empty()) || !ice_ok ||
+         (l.peer_endpoint.empty() && !peer_optional) ||
+         (transport==GbaNetplayTransport::Hub && !l.peer_endpoint.empty()) ||
+         l.bind_endpoint.size()>63 || l.peer_endpoint.size()>63 || l.program_id.empty() || l.program_id.size()>128 ||
+@@ -53,6 +57,7 @@
+ }
+ bool gba_netplay_default_rollback(unsigned players) { return players<=2; }
+ GbaNetplayTransport gba_netplay_transport(const GbaNetplayLaunch& l) {
++    if (l.ice) return l.local_seat==0 ? GbaNetplayTransport::IceHub : GbaNetplayTransport::IceGuest;
+     if (l.force_input_relay) return GbaNetplayTransport::Relay;
+     if (l.player_count<=2) return GbaNetplayTransport::Pair;
+     return l.local_seat==0 ? GbaNetplayTransport::Hub : GbaNetplayTransport::HubGuest;
+--- a/src/runtime/multiplayer_launch.h
++++ b/src/runtime/multiplayer_launch.h
+@@ -39,6 +39,27 @@
+     void (*ui_changed)(const char* key,int value)=nullptr;
+ };
+ 
++// Host relay over ICE: the agents the lobby's waiting room connected, handed to
++// the match (RNetIceAgent*, opaque here so this header needs no recomp-net).
++// The host holds one per guest with that guest's session slot; a guest holds
++// the one that reaches the host. The match's session adopts them (adopted =
++// true); a handover that is never adopted destroys them with destroy_agent.
++struct GbaNetplayIceHandover {
++    struct Seat { int slot=0; void* agent=nullptr; };
++    std::vector<Seat> seats;
++    void* guest_agent=nullptr;
++    bool adopted=false;
++    void (*destroy_agent)(void*)=nullptr;
++    GbaNetplayIceHandover()=default;
++    GbaNetplayIceHandover(const GbaNetplayIceHandover&)=delete;
++    GbaNetplayIceHandover& operator=(const GbaNetplayIceHandover&)=delete;
++    ~GbaNetplayIceHandover() {
++        if (adopted || !destroy_agent) return;
++        for (const auto& s : seats) if (s.agent) destroy_agent(s.agent);
++        if (guest_agent) destroy_agent(guest_agent);
++    }
++};
++
+ // Launcher-neutral data: shared UI types stay in launcher_seam.h, networking
+ // types stay in the adapter. Seats name controllers, not cable positions.
+ struct GbaNetplayLaunch {
+@@ -63,6 +84,9 @@
+     // peer_endpoint names it). Without it, three or more seats use a LAN
+     // star: seat 0 relays (binds only), every other seat dials seat 0.
+     bool force_input_relay=false;
++    // Set when the lobby launched the room as "host relay over ICE": no port is
++    // bound or dialled, the endpoints are unused, and the match adopts these.
++    std::shared_ptr<GbaNetplayIceHandover> ice;
+     std::string bind_endpoint, peer_endpoint;
+     std::filesystem::path checkpoint_path;
+     std::filesystem::path resume_path;
+@@ -100,7 +124,9 @@
+     Pair,      // two seats: start_lan(bind, peer); an empty peer is a passive host
+     Relay,     // lobby UDP relay, any seat count: start_lan(bind, relay)
+     Hub,       // 3+ seats, seat 0 without a relay: start_lan_hub(bind)
+-    HubGuest   // 3+ seats, other seats without a relay: start_lan(bind, seat 0)
++    HubGuest,  // 3+ seats, other seats without a relay: start_lan(bind, seat 0)
++    IceHub,    // host relay over ICE, seat 0: adopt one connected agent per guest
++    IceGuest   // host relay over ICE, other seats: adopt the agent to the host
+ };
+ GbaNetplayTransport gba_netplay_transport(const GbaNetplayLaunch&);
+ // Default mode when none is chosen: rollback for two consoles, delay-sync
+--- a/src/runtime/multiplayer_runner.cpp
++++ b/src/runtime/multiplayer_runner.cpp
+@@ -245,10 +245,25 @@
+     const auto started_save=owner_save_bytes(simulation.input_machine(launch.local_seat).bus.save());
+     GbaNetplayMatch match(simulation,std::move(options));
+     const auto transport=gba_netplay_transport(launch);
+-    if ((transport==GbaNetplayTransport::Hub ?
++    if (transport==GbaNetplayTransport::IceHub || transport==GbaNetplayTransport::IceGuest) {
++        // Host relay over ICE: the waiting room already connected every link; the session
++        // takes them over (nothing is renegotiated, no port is bound or dialled).
++        if (!launch.ice) throw std::runtime_error("cannot open netplay transport: no ICE links");
++        int r=-1;
++        if (transport==GbaNetplayTransport::IceHub) {
++            std::vector<RNetIceAdoptSeat> seats;
++            for (const auto& s : launch.ice->seats) seats.push_back({s.slot,static_cast<RNetIceAgent*>(s.agent)});
++            r=rnet_session_start_ice_hub_adopt(match.transport(),seats.data(),static_cast<int>(seats.size()));
++        } else {
++            r=rnet_session_adopt_ice_agent(match.transport(),static_cast<RNetIceAgent*>(launch.ice->guest_agent));
++        }
++        if (r) throw std::runtime_error("cannot open netplay transport: the ICE links are not connected");
++        launch.ice->adopted=true;  // the session owns the agents now
++    } else if ((transport==GbaNetplayTransport::Hub ?
+             rnet_session_start_lan_hub(match.transport(),launch.bind_endpoint.c_str()) :
+-            rnet_session_start_lan(match.transport(),launch.bind_endpoint.c_str(),launch.peer_endpoint.c_str())))
++            rnet_session_start_lan(match.transport(),launch.bind_endpoint.c_str(),launch.peer_endpoint.c_str()))) {
+         throw std::runtime_error("cannot open netplay transport");
++    }
+     HostWindow window;
+     window.set_stretch(boot.stretch); // applied when the window opens
+     if (!window.open(boot.scale,initial_width,160,boot.title.c_str(),boot.screen.c_str(),

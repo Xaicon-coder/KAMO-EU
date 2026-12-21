@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: How to play
+    url: https://github.com/Xaicon-coder/KAMO-EU#playing
+    about: Supported ROM, setup, online rooms and continuing a match.
+  - name: Questions and finding players
+    url: https://github.com/Xaicon-coder/KAMO-EU/discussions
+    about: Ask for help, share ideas, or find people to play with.
+  - name: Security problem
+    url: https://github.com/Xaicon-coder/KAMO-EU/security/advisories/new
+    about: Report it privately, not in a public issue.

@@ -1,0 +1,325 @@
+--- a/src/runtime/host_window.cpp
++++ b/src/runtime/host_window.cpp
+@@ -1515,7 +1515,7 @@
+     const bool menu_open = false;
+ #endif
+     const bool chrome = !menu_open &&
+-        (b->host_overlay || b->fps_readout || (b->pad_visible && b->touch_controls) ||
++        (b->host_overlay || b->fps_readout || !b->alert_text.empty() || (b->pad_visible && b->touch_controls) ||
+          pad_toggle_available(b) || touch_input_enabled(b));
+     if (!chrome && !menu_open) return;
+ 
+--- a/src/runtime/multiplayer_runner.cpp
++++ b/src/runtime/multiplayer_runner.cpp
+@@ -5,11 +5,19 @@
+ #include "host_window.h"
+ #include "gba_bios.h"
+ #include "sha1.h"
++#include "hq2x_filter.h"
+ #include <algorithm>
+ #include <chrono>
+ #include <cstdio>
++#include <cstdlib>
++#include <cstring>
+ #include <fstream>
+ #include <stdexcept>
++#include <string>
++#include <vector>
++#if defined(GBARECOMP_RUNTIME_UI)
++#include "recomp_runtime_ui.h"
++#endif
+ 
+ namespace gbarecomp {
+ namespace {
+@@ -42,6 +50,117 @@
+ std::vector<std::uint8_t> owner_save_bytes(const gba::GbaSave& save) {
+     return save.flash_enabled() ? save.flash_bytes() : save.sram_enabled() ? save.sram_bytes() : save.eeprom_bytes();
+ }
++#if defined(GBARECOMP_RUNTIME_UI)
++// KAMO: the online menu (F1, Esc, Select+Start, a stick click): the same menu as alone, with
++// only what changes this PC (display, sound), the shortcuts and "Save and leave". The match
++// cannot pause; it keeps running underneath while the menu holds this player's buttons.
++constexpr const char* kOnlineFpsKey="display.fps_readout";
++constexpr const char* kOnlineStretchKey="display.stretch";
++constexpr const char* kOnlineFilterKey="display.image_filter";
++constexpr const char* kOnlineLeaveKey="netplay.save_and_leave";
++
++struct OnlineMenu {
++    HostWindow* window=nullptr;
++    const GbaNetplayBoot* boot=nullptr;
++    RecompRuntimeUi* ui=nullptr;
++    bool leave=false;   // "Save and leave" confirmed; the loop acts on it
++    std::vector<RecompRuntimeUiItem> extras;
++    RecompRuntimeUiStandardConfig config{};  // outlives the menu, as recomp-ui asks
++    ~OnlineMenu() {
++        if (!ui) return;
++        if (window) window->set_runtime_ui(nullptr);
++        recomp_runtime_ui_destroy(ui);
++    }
++};
++
++int online_menu_get(void* opaque,const RecompRuntimeUiItem* item,int* out) {
++    auto* m=static_cast<OnlineMenu*>(opaque);
++    if (!m || !item || !out) return 0;
++    HostWindow& w=*m->window;
++    if (!std::strcmp(item->key,RECOMP_RUNTIME_UI_KEY_FULLSCREEN)) *out=w.fullscreen();
++    else if (!std::strcmp(item->key,RECOMP_RUNTIME_UI_KEY_WINDOW_SCALE)) *out=w.window_scale();
++    else if (!std::strcmp(item->key,RECOMP_RUNTIME_UI_KEY_AUDIO)) *out=w.audio_enabled();
++    else if (!std::strcmp(item->key,RECOMP_RUNTIME_UI_KEY_VOLUME)) *out=w.volume();
++    else if (!std::strcmp(item->key,kOnlineFpsKey)) *out=w.fps_readout();
++    else if (!std::strcmp(item->key,kOnlineStretchKey)) *out=w.stretch();
++    else if (!std::strcmp(item->key,kOnlineFilterKey))  // 0 sharp, 1 smooth, 2-4 HQ2x-HQ4x
++        *out=hqx_scale()>=2 ? int(hqx_scale()) : w.linear_filter() ? 1 : 0;
++    else return 0;
++    return 1;
++}
++
++int online_menu_set(void* opaque,const RecompRuntimeUiItem* item,int value) {
++    auto* m=static_cast<OnlineMenu*>(opaque);
++    if (!m || !item) return 0;
++    HostWindow& w=*m->window;
++    if (!std::strcmp(item->key,RECOMP_RUNTIME_UI_KEY_FULLSCREEN)) w.set_fullscreen(value);
++    else if (!std::strcmp(item->key,RECOMP_RUNTIME_UI_KEY_WINDOW_SCALE)) w.adjust_scale(value-w.window_scale());
++    else if (!std::strcmp(item->key,RECOMP_RUNTIME_UI_KEY_AUDIO)) w.set_audio_enabled(value!=0);
++    else if (!std::strcmp(item->key,RECOMP_RUNTIME_UI_KEY_VOLUME)) w.set_volume(value);
++    else if (!std::strcmp(item->key,kOnlineFpsKey)) w.set_fps_readout(value!=0);
++    else if (!std::strcmp(item->key,kOnlineStretchKey)) w.set_stretch(value!=0);
++    else if (!std::strcmp(item->key,kOnlineFilterKey)) {
++        // Only this PC's picture changes. HQx needs gbarecomp-hqx.dll; without it, Smooth.
++        if (value>=2 && !set_hqx_scale(unsigned(value))) value=1;
++        if (value<2) set_hqx_scale(0);
++        w.set_linear_filter(value>=1);
++    } else return 0;
++    int now=0;  // kamo.ini keeps the setting for the next game
++    if (m->boot->ui_changed && online_menu_get(opaque,item,&now)) m->boot->ui_changed(item->key,now);
++    return 1;
++}
++
++int online_menu_action(void* opaque,const RecompRuntimeUiItem* item) {
++    auto* m=static_cast<OnlineMenu*>(opaque);
++    if (!m || !item) return 0;
++    if (!std::strcmp(item->key,RECOMP_RUNTIME_UI_KEY_RESUME)) { recomp_runtime_ui_close(m->ui); return 1; }
++    if (!std::strcmp(item->key,kOnlineLeaveKey)) {
++        if (!recomp_runtime_ui_confirm(m->ui,item,"Press again to save and leave")) return 0;
++        m->leave=true;
++        recomp_runtime_ui_close(m->ui);
++        return 1;
++    }
++    return 1;  // the game's own rows (KAMO's shortcut list) do nothing
++}
++
++void open_online_menu(OnlineMenu& m,HostWindow& window,const GbaNetplayBoot& boot) {
++    m.window=&window; m.boot=&boot;
++    static const char* const filters[]={"Sharp pixels","Smooth","HQ2x","HQ3x","HQ4x"};
++    m.extras={
++        {kOnlineFpsKey,"Display","Show FPS","Frames shown per second, in a corner of the screen.",
++         RECOMP_RUNTIME_UI_BOOL,0,1,1,nullptr,0,nullptr},
++        {kOnlineStretchKey,"Display","Stretch to fill the screen (16:9)",
++         "Covers the bars at the sides of a 16:9 screen; the picture looks wider.",
++         RECOMP_RUNTIME_UI_BOOL,0,1,1,nullptr,0,nullptr},
++        {kOnlineFilterKey,"Display","Image filter","HQ2x-HQ4x round off the edges of the pixel art and use more CPU.",
++         RECOMP_RUNTIME_UI_CHOICE,0,4,1,filters,5,nullptr},
++        {kOnlineLeaveKey,"System","Save and leave",
++         "Saves the match for every player and returns to the menu. Press twice.",
++         RECOMP_RUNTIME_UI_ACTION,0,0,0,nullptr,0,nullptr},
++    };
++    if (boot.ui_extra_items && boot.ui_extra_item_count) {
++        const auto* game=static_cast<const RecompRuntimeUiItem*>(boot.ui_extra_items);
++        m.extras.insert(m.extras.end(),game,game+boot.ui_extra_item_count);
++    }
++    auto& c=m.config;
++    c.menu.title=boot.title.c_str();
++    c.menu.subtitle="Online match";
++    c.menu.theme="gba";
++    c.menu.callbacks.context=&m;
++    c.menu.callbacks.get_value=online_menu_get;
++    c.menu.callbacks.set_value=online_menu_set;
++    c.menu.callbacks.run_action=online_menu_action;
++    c.features=RECOMP_RUNTIME_UI_STANDARD_FULLSCREEN|RECOMP_RUNTIME_UI_STANDARD_WINDOW_SCALE|
++               RECOMP_RUNTIME_UI_STANDARD_AUDIO|RECOMP_RUNTIME_UI_STANDARD_VOLUME|
++               RECOMP_RUNTIME_UI_STANDARD_RESUME;
++    c.window_scale_max=6;
++    c.extra_items=m.extras.data();
++    c.extra_item_count=m.extras.size();
++    m.ui=recomp_runtime_ui_create_standard(&c);
++    if (m.ui) window.set_runtime_ui(m.ui);
++}
++#endif
++
+ int run(const GbaNetplayLaunch& launch,const GbaNetplayBoot& boot) {
+     validate_gba_netplay_launch(launch);
+     const auto checkpoint_path=launch.checkpoint_path.empty() ?
+@@ -139,6 +258,13 @@
+     if (launch.host_overlay) window.set_host_overlay(launch.host_overlay);
+     window.set_fullscreen(boot.fullscreen); window.set_volume(boot.volume);
+     window.set_fps_readout(boot.show_fps);
++#if defined(GBARECOMP_RUNTIME_UI)
++    OnlineMenu menu;  // after the window: it lets go of the window before the window closes
++    open_online_menu(menu,window,boot);
++    const auto menu_open=[&] { return menu.ui && recomp_runtime_ui_is_open(menu.ui); };
++#else
++    const auto menu_open=[] { return false; };
++#endif
+     std::uint16_t buttons=0;
+     match.sample_local=[&](std::uint32_t) { return buttons; };
+     GbaNetplayPacer pacer;
+@@ -162,6 +288,9 @@
+         int delay = 0;
+         long long lead_sum = 0; unsigned lead_n = 0; int lead_min = 1 << 20;     // this second
+         long long w_lead_sum = 0; unsigned w_lead_n = 0; int w_lead_min = 1 << 20; // this window
++        // KAMO: how many frames each seat's inputs trail the newest seat (network transit plus
++        // a PC that cannot keep up; every PC runs at the pace of the slowest one).
++        double behind_sum[4] = {}; unsigned behind_n = 0;
+     } net;
+     const auto net_summary = [&](const char* when) {
+         if (!launch.log_line || !net.seconds) return;
+@@ -176,7 +305,20 @@
+             ping, net.delay,
+             static_cast<unsigned long long>(net.replay), double(net.replay) / net.seconds,
+             unsigned(net.stalls), net.wait_max, net.fair, net.poor);
+-        launch.log_line(line);
++        std::string text = line;
++        if (net.behind_n) {
++            const unsigned seats = std::min(launch.player_count, 4u);
++            text += " | inputs behind (frames):";
++            for (unsigned s = 0; s < seats; ++s) {
++                char seat[32];
++                std::snprintf(seat, sizeof(seat), " P%u %.1f%s", s + 1, net.behind_sum[s] / net.behind_n,
++                              s == launch.local_seat ? " (you)" : "");
++                text += seat;
++            }
++        }
++        launch.log_line(text);
++        for (double& v : net.behind_sum) v = 0;
++        net.behind_n = 0;
+         net.seconds = net.rtt_n = net.rtt_max = net.wait_max = net.poor = net.fair = 0;
+         net.fps_sum = 0; net.fps_min = 1e9; net.rtt_sum = net.replay = 0; net.stalls = 0;
+         net.w_lead_sum = 0; net.w_lead_n = 0; net.w_lead_min = 1 << 20;
+@@ -185,17 +327,38 @@
+     bool closing=false;
+     bool waiting_logged=false;
+     auto last_present=GbaNetplayPacer::Clock::now();
++    // KAMO's menu sets KAMO_LANG=es for Spanish (the banners over the game).
++    const bool spanish=[] { const char* l=std::getenv("KAMO_LANG"); return l && l[0]=='e' && l[1]=='s'; }();
++    const auto L=[spanish](const char* es,const char* en) { return std::string(spanish ? es : en); };
++    const auto leave=[&](const char* how) {
++        if (closing) return;
++        closing=true; match.request_checkpoint();
++        if (launch.log_line) launch.log_line(std::string("leaving (")+how+"): saving the match with every player");
++    };
++    std::string previous_alert;
+     while (true) {
+         if (launch.pump_lobby) launch.pump_lobby();
+         const auto events=window.pump();
+         if (events.terminating) return 0; // keep the previous durable pair
++        // Esc opens the menu (it never leaves); closing the window saves and leaves.
+         if (events.quit) {
+-            if (closing || match.phase()==GbaNetplayMatch::Phase::Starting) return 0;
+-            closing=true; match.request_checkpoint();
++            if (closing || match.phase()==GbaNetplayMatch::Phase::Starting) {
++                if (launch.log_line) launch.log_line("window closed again: left without saving");
++                return 0;
++            }
++            leave("window closed");
+         }
+-        if (events.save_slot && match.phase()==GbaNetplayMatch::Phase::Running) {
+-            closing=true; match.request_checkpoint();
++#if defined(GBARECOMP_RUNTIME_UI)
++        if (menu.leave) {
++            menu.leave=false;
++            if (match.phase()==GbaNetplayMatch::Phase::Starting) {
++                if (launch.log_line) launch.log_line("left from the menu before the match started");
++                return 0;
++            }
++            leave("menu");
+         }
++#endif
++        if (events.save_slot && match.phase()==GbaNetplayMatch::Phase::Running) leave("save key");
+         buttons=static_cast<std::uint16_t>(~events.keyinput&0x3ff);
+         if (events.toggle_fullscreen) window.set_fullscreen(window.fullscreen() ? 0 : 1);
+         if (events.window_bigger) window.adjust_scale(1);
+@@ -241,6 +404,19 @@
+                 net.w_lead_sum += net.lead_sum; net.w_lead_n += net.lead_n;
+                 if (have_lead) net.w_lead_min = std::min(net.w_lead_min, lead_min);
+                 net.lead_sum = 0; net.lead_n = 0; net.lead_min = 1 << 20;
++                {   // KAMO: input tips per seat; this seat's own tip is its tick plus the delay.
++                    const unsigned seats = std::min(launch.player_count, 4u);
++                    long long tips[4] = {}; bool ok = true; long long newest = 0;
++                    for (unsigned s = 0; s < seats && ok; ++s) {
++                        if (s == launch.local_seat) { tips[s] = (long long)st.sim_tick + st.delay; }
++                        else { rnet_u32 t = 0; ok = rnet_session_remote_tip(match.transport(), int(s), &t) != 0; tips[s] = t; }
++                        newest = s ? std::max(newest, tips[s]) : tips[s];
++                    }
++                    if (ok) {
++                        for (unsigned s = 0; s < seats; ++s) net.behind_sum[s] += double(newest - tips[s]);
++                        ++net.behind_n;
++                    }
++                }
+                 const unsigned transit = unsigned(std::max(0.0, (int(st.delay) - 1 - lead) * 1000.0 / 59.7275));
+                 const int quality = (rtt > 160 || stalls >= 2 || fps < 50 || (have_lead && lead_min < 0)) ? 2 :
+                                     (rtt > 80 || stalls >= 1 || replayed > 20 || fps < 57 ||
+@@ -309,23 +485,33 @@
+         const auto title=boot.title+" - "+status;
+         if (title!=previous_title) {
+             window.set_title(title.c_str()); previous_title=title;
+-            // The same news over the game: the title bar is hidden in fullscreen.
+             if (connection.phase==GbaConnectionPhase::Reconnecting) {
+-                window.set_alert(("Waiting for "+gba_netplay_seat_names(connection.seats)+" - "+
+-                    std::to_string((connection.grace_remaining_ms+999)/1000)+" s").c_str());
+                 if (launch.log_line && !waiting_logged) {
+                     launch.log_line("waiting for "+gba_netplay_seat_names(connection.seats)+" (no input received)");
+                     waiting_logged=true;
+                 }
+             } else {
+-                window.set_alert("");
+                 if (waiting_logged && connection.phase==GbaConnectionPhase::Connected && launch.log_line)
+                     launch.log_line("every player is answering again");
+                 waiting_logged=false;
+             }
+         }
+-        // While the match waits no frame arrives to carry that banner: show the last one again.
+-        if (connection.phase==GbaConnectionPhase::Reconnecting && now-last_present>=std::chrono::milliseconds(250)) {
++        {   // The same news over the game: the title bar is hidden in fullscreen.
++            std::string alert;
++            if (connection.phase==GbaConnectionPhase::Reconnecting) {
++                std::string who=gba_netplay_seat_names(connection.seats);
++                if (spanish)
++                    for (auto at=who.find("player ");at!=std::string::npos;at=who.find("player ",at))
++                        who.replace(at,7,"jugador ");
++                alert=L("Esperando al ","Waiting for ")+who+" - "+std::to_string((connection.grace_remaining_ms+999)/1000)+" s";
++            } else if (closing || (match.checkpoint_pending() && !boot.finish_tick)) {
++                alert=L("Guardando la partida con todos...","Saving the match with everyone...");
++            }
++            if (alert!=previous_alert) { window.set_alert(alert.c_str()); previous_alert=alert; }
++        }
++        // While the match waits no frame arrives to carry a banner or the menu: show the last one again.
++        if ((connection.phase==GbaConnectionPhase::Reconnecting || closing || menu_open()) &&
++            now-last_present>=std::chrono::milliseconds(250)) {
+             if (const auto* pixels=presentation->pixels()) {
+                 window.present(pixels,presentation->width(),presentation->height());
+                 last_present=now;
+--- a/src/runtime/runtime.cpp
++++ b/src/runtime/runtime.cpp
+@@ -1752,6 +1752,8 @@
+             boot.affine_filter=args.affine_filter;
+             boot.internal_resolution=args.internal_resolution;
+             boot.stretch=args.stretch;
++            boot.ui_extra_items=opts.ui_extra_items; boot.ui_extra_item_count=opts.ui_extra_item_count;
++            boot.ui_changed=opts.ui_changed;
+             if (args.frames_set) {
+                 if (args.frames<=0) throw std::invalid_argument("invalid netplay frame limit");
+                 boot.finish_tick=static_cast<std::uint32_t>(args.frames);
+--- a/src/runtime/multiplayer_launch.h
++++ b/src/runtime/multiplayer_launch.h
+@@ -32,6 +32,11 @@
+     std::uint32_t finish_tick=0; // explicit --frames, must agree at startup
+     bool linear_filter=false, sharp_filter=false, show_fps=false, affine_filter=false;
+     bool stretch=false; // presentation only: each peer may choose its own
++    // KAMO: the online menu's extra rows (RecompRuntimeUiItem[], RunOptions::ui_extra_items) and
++    // the hook told about a changed setting (RunOptions::ui_changed).
++    const void* ui_extra_items=nullptr;
++    std::size_t ui_extra_item_count=0;
++    void (*ui_changed)(const char* key,int value)=nullptr;
+ };
+ 
+ // Launcher-neutral data: shared UI types stay in launcher_seam.h, networking

@@ -1,0 +1,38 @@
+diff --git a/src/runtime/multiplayer_session.cpp b/src/runtime/multiplayer_session.cpp
+index 062d5f0..908f62c 100644
+--- a/src/runtime/multiplayer_session.cpp
++++ b/src/runtime/multiplayer_session.cpp
+@@ -356,9 +356,30 @@ bool GbaMultiplayerSession::load_state(std::span<const std::uint8_t> bytes, std:
+     }
+ }
+ std::uint32_t GbaMultiplayerSession::state_digest(std::span<const std::uint8_t> bytes) {
+-    std::uint32_t hash = 2166136261u;
+-    for (auto byte : bytes) hash = (hash ^ byte) * 16777619u;
+-    return hash;
++    // KAMO: rollback netplay digests the whole session after every frame (about 0.7 MB per
++    // console). One byte at a time (FNV-1a) that cost 2-3 ms of each 16.7 ms frame with three
++    // or four consoles. Four independent 64-bit lanes over 32-byte blocks give the same
++    // answer on every peer (little-endian loads, fixed order) at a fraction of the time. It
++    // only has to tell two session states apart; it protects nothing.
++    constexpr std::uint64_t k[4]={0x9E3779B97F4A7C15ull,0xC2B2AE3D27D4EB4Full,0x165667B19E3779F9ull,0xD6E8FEB86659FD93ull};
++    const auto load=[](const std::uint8_t* p) {
++        std::uint64_t v=0;
++        for (unsigned i=0;i<8;++i) v|=std::uint64_t(p[i])<<(8*i); // compiles to one load
++        return v;
++    };
++    std::uint64_t lane[4]={k[1],k[2],k[3],k[0]};
++    const std::uint8_t* p=bytes.data();
++    std::size_t left=bytes.size();
++    for (;left>=32;p+=32,left-=32)
++        for (unsigned i=0;i<4;++i) {
++            const std::uint64_t v=(lane[i]^load(p+8*i))*k[i];
++            lane[i]=(v<<29)|(v>>35);
++        }
++    for (;left;++p,--left) lane[0]=((lane[0]^*p)*k[1]<<11)|((lane[0]^*p)*k[1]>>53);
++    std::uint64_t h=lane[0]^((lane[1]<<17)|(lane[1]>>47))^((lane[2]<<31)|(lane[2]>>33))^
++        ((lane[3]<<47)|(lane[3]>>17))^(std::uint64_t(bytes.size())*k[0]);
++    h^=h>>33; h*=k[1]; h^=h>>29; h*=k[2]; h^=h>>32;
++    return static_cast<std::uint32_t>(h);
+ }
+ std::uint32_t GbaMultiplayerSession::state_hash() const {
+     return state_digest(save_state());

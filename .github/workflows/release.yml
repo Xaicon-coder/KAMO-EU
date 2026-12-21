@@ -1,0 +1,94 @@
+# Builds, tests, packages and publishes a KAMO release when a version tag is pushed.
+#
+# KAMO is recompiled from the game's ROM, which is never in the repository, so this cannot run
+# on GitHub's own machines: it needs a self-hosted Windows runner labelled "kamo" on a PC that
+# has the ROM (see CONTRIBUTING.md, "Releases"). The ROM and everything generated from it stay
+# on that PC; only the installer, the zip and SHA256SUMS.txt are uploaded.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Publish as a draft (players are not updated until it is published)
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Never on a fork, and never from a pull request: the runner is somebody's own PC.
+    if: github.repository == 'Xaicon-coder/KAMO-EU'
+    runs-on: [self-hosted, Windows, X64, kamo]
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: powershell
+    env:
+      SDL_AUDIODRIVER: dummy
+      SDL_VIDEODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version and ROM
+        id: info
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Select-String recomp/CMakeLists.txt -Pattern 'project\(KAMORecomp VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          if (-not $version) { throw "cannot read the version from recomp/CMakeLists.txt" }
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
+              throw "tag $env:GITHUB_REF_NAME does not match version $version in recomp/CMakeLists.txt"
+          }
+          $released = gh release list --limit 500 --json tagName --jq ".[].tagName"
+          if ($LASTEXITCODE -ne 0) { throw "cannot list the releases" }
+          if ($released -contains "v$version") { throw "release v$version already exists: bump the version first" }
+
+          # KAMO_ROM is an environment variable of the runner's PC, not a repository setting.
+          if (-not $env:KAMO_ROM -or -not (Test-Path $env:KAMO_ROM -PathType Leaf)) {
+              throw "set KAMO_ROM on the runner to the path of the ROM"
+          }
+          $sha1 = (Get-FileHash $env:KAMO_ROM -Algorithm SHA1).Hash.ToLower()
+          if ($sha1 -ne "6f478a455383a2a12378f292581dfd7300300700") { throw "KAMO_ROM is not the expected ROM (SHA-1 $sha1)" }
+          New-Item -ItemType Directory -Force local | Out-Null
+          Set-Content local/rom.ini "path = $env:KAMO_ROM"
+
+          "version=$version" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "KAMO $version"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Build
+        run: |
+          ./tools/kamo_build.ps1 -Rom $env:KAMO_ROM
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test
+        run: |
+          ./tools/kamo_test.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package
+        run: |
+          ./tools/kamo_package.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "${{ steps.info.outputs.version }}"
+          $files = "dist/KAMO-EU-Setup-$version.exe", "dist/KAMO-EU-$version-Windows-x64.zip", "dist/SHA256SUMS.txt"
+          foreach ($f in $files) { if (-not (Test-Path $f)) { throw "missing $f" } }
+          $flags = @("--title", "KAMO-EU $version (beta)", "--generate-notes", "--target", $env:GITHUB_SHA, "--prerelease")
+          if ("${{ inputs.draft }}" -eq "true") { $flags += "--draft" }
+          gh release create "v$version" @files @flags
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
+        env:
+          GH_TOKEN: ${{ github.token }}

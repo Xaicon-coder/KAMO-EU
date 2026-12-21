@@ -1,0 +1,49 @@
+# Game content: never commit
+*.gba
+*.agb
+*.bin
+*.sav
+*.before-online.bak
+*.srm
+*.ss[0-9]
+*.state
+*.zip
+*.7z
+/gba_bios*
+
+# Local-only files (ROM path, unlicensed references)
+/local/
+
+# Code generated from the ROM (never commit)
+/generated/
+
+# Build output
+/build/
+/build-*/
+/out/
+cmake-build-*/
+*.exe
+*.pdb
+*.obj
+*.o
+
+# Editors / OS
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Personal Claude Code notes
+CLAUDE.local.md
+
+# Runtime coverage reports written next to the working directory
+recomp_coverage_*.json
+recomp_master_misses_*.toml.frag
+/dist/
+
+# Recompiler cache
+/recomp_cache/

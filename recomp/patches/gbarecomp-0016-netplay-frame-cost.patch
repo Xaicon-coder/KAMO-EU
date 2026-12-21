@@ -1,0 +1,124 @@
+diff --git a/src/runtime/multiplayer_runner.cpp b/src/runtime/multiplayer_runner.cpp
+index b5f27b7..cd56a09 100644
+--- a/src/runtime/multiplayer_runner.cpp
++++ b/src/runtime/multiplayer_runner.cpp
+@@ -315,9 +315,22 @@ int run(const GbaNetplayLaunch& launch,const GbaNetplayBoot& boot) {
+         // KAMO: how many frames each seat's inputs trail the newest seat (network transit plus
+         // a PC that cannot keep up; every PC runs at the pace of the slowest one).
+         double behind_sum[4] = {}; unsigned behind_n = 0;
++        // KAMO: what a frame costs this PC, in ms: running every console (sim), putting the
++        // picture on screen (draw), and re-running frames after a wrong prediction (replay).
++        // A PC whose sim + draw nears the 16.7 ms of a frame holds the whole room back.
++        double sim_ms = 0, sim_max = 0, draw_ms = 0, draw_max = 0, replay_ms = 0;
++        unsigned sim_n = 0, draw_n = 0;
++        double sec_ms = 0; unsigned sec_n = 0;   // this second: sim + draw, and frames
+     } net;
++    // Test hooks (never set by the menu): GBA_NETPLAY_TEST_WORK_MS adds that much work to every
++    // frame, a slow PC; GBA_NETPLAY_TEST_MASH=<frames> changes this seat's buttons every that
++    // many frames, a player who never stops, for runs without a keyboard.
++    const auto test_number=[](const char* name) { const char* v=std::getenv(name); return v ? std::atoi(v) : 0; };
++    const int test_work_ms=std::clamp(test_number("GBA_NETPLAY_TEST_WORK_MS"),0,100);
++    const int test_mash=std::clamp(test_number("GBA_NETPLAY_TEST_MASH"),0,600);
++    std::uint64_t test_frames=0;
+     const auto net_summary = [&](const char* when) {
+-        if (!launch.log_line || !net.seconds) return;
++        if (!net.seconds) return;
+         char ping[48] = "n/a";
+         if (net.rtt_n) std::snprintf(ping, sizeof(ping), "avg %u max %u ms", unsigned(net.rtt_sum / net.rtt_n), net.rtt_max);
+         char line[360];
+@@ -340,7 +353,18 @@ int run(const GbaNetplayLaunch& launch,const GbaNetplayBoot& boot) {
+                 text += seat;
+             }
+         }
+-        launch.log_line(text);
++        {
++            char cost[160];
++            std::snprintf(cost, sizeof(cost), " | this PC per frame: sim avg %.1f max %.1f ms, draw avg %.1f max %.1f ms"
++                          " | rollback work %.0f ms",
++                          net.sim_n ? net.sim_ms / net.sim_n : 0.0, net.sim_max,
++                          net.draw_n ? net.draw_ms / net.draw_n : 0.0, net.draw_max, net.replay_ms);
++            text += cost;
++        }
++        if (launch.log_line) launch.log_line(text);
++        else std::fprintf(stderr, "seat %u %s\n", launch.local_seat, text.c_str());
++        net.sim_ms = net.sim_max = net.draw_ms = net.draw_max = net.replay_ms = 0;
++        net.sim_n = net.draw_n = 0;
+         for (double& v : net.behind_sum) v = 0;
+         net.behind_n = 0;
+         net.seconds = net.rtt_n = net.rtt_max = net.wait_max = net.poor = net.fair = 0;
+@@ -384,6 +408,10 @@ int run(const GbaNetplayLaunch& launch,const GbaNetplayBoot& boot) {
+ #endif
+         if (events.save_slot && match.phase()==GbaNetplayMatch::Phase::Running) leave("save key");
+         buttons=static_cast<std::uint16_t>(~events.keyinput&0x3ff);
++        if (test_mash) {   // Right, Right+A, Left, B, nothing... each seat out of step
++            static constexpr std::uint16_t pattern[]={0x010,0x011,0x020,0x002,0x000,0x041,0x080,0x001};
++            buttons=pattern[(test_frames/unsigned(test_mash)+launch.local_seat*3)%std::size(pattern)];
++        }
+         if (events.toggle_fullscreen) window.set_fullscreen(window.fullscreen() ? 0 : 1);
+         if (events.window_bigger) window.adjust_scale(1);
+         if (events.window_smaller) window.adjust_scale(-1);
+@@ -400,6 +428,17 @@ int run(const GbaNetplayLaunch& launch,const GbaNetplayBoot& boot) {
+         // simulation. A save hotkey requests a confirmed paired save-and-leave.
+         const auto now=GbaNetplayPacer::Clock::now();
+         const auto step=match.poll(pacer.ready(now));
++        if (step!=GbaNetplayMatch::Step::Idle) {
++            if (step==GbaNetplayMatch::Step::Forward && test_work_ms) {
++                const auto until=GbaNetplayPacer::Clock::now()+std::chrono::milliseconds(test_work_ms);
++                while (GbaNetplayPacer::Clock::now()<until) {}
++            }
++            const double ms=std::chrono::duration<double,std::milli>(GbaNetplayPacer::Clock::now()-now).count();
++            if (step==GbaNetplayMatch::Step::Forward) {
++                net.sim_ms+=ms; ++net.sim_n; net.sim_max=std::max(net.sim_max,ms); ++test_frames;
++                net.sec_ms+=ms; ++net.sec_n;
++            } else net.replay_ms+=ms;
++        }
+         if (step==GbaNetplayMatch::Step::Forward) {
+             pacer.forwarded(now); ++net.forwards;
+             if (net.started) {
+@@ -442,14 +481,20 @@ int run(const GbaNetplayLaunch& launch,const GbaNetplayBoot& boot) {
+                     }
+                 }
+                 const unsigned transit = unsigned(std::max(0.0, (int(st.delay) - 1 - lead) * 1000.0 / 59.7275));
+-                const int quality = (rtt > 160 || stalls >= 2 || fps < 50 || (have_lead && lead_min < 0)) ? 2 :
+-                                    (rtt > 80 || stalls >= 1 || replayed > 20 || fps < 57 ||
++                // KAMO: what a frame cost this PC in the last second. A frame lasts 16.7 ms: from
++                // about 15 this PC is the one slowing the room down, whatever the connection.
++                const double frame_ms = net.sec_n ? net.sec_ms / net.sec_n : 0.0;
++                net.sec_ms = 0; net.sec_n = 0;
++                const int quality = (rtt > 160 || stalls >= 2 || fps < 50 || frame_ms >= 16.0 || (have_lead && lead_min < 0)) ? 2 :
++                                    (rtt > 80 || stalls >= 1 || replayed > 20 || fps < 57 || frame_ms >= 14.5 ||
+                                      (have_lead && lead_min == 0)) ? 1 : 0;
+-                char text[112];
+-                if (rtt) std::snprintf(text, sizeof(text), "ping %u ms | delay %d | margin %d | rollback %llu/s",
+-                                       rtt, int(st.delay), lead_min, static_cast<unsigned long long>(replayed));
+-                else std::snprintf(text, sizeof(text), "lag ~%u ms | delay %d | margin %d | rollback %llu/s",
+-                                   transit, int(st.delay), lead_min, static_cast<unsigned long long>(replayed));
++                char text[144];
++                if (rtt) std::snprintf(text, sizeof(text), "ping %u ms | delay %d | margin %d | rollback %llu/s | this PC %.0f ms%s",
++                                       rtt, int(st.delay), lead_min, static_cast<unsigned long long>(replayed),
++                                       frame_ms, frame_ms >= 15.0 ? " (slow)" : "");
++                else std::snprintf(text, sizeof(text), "lag ~%u ms | delay %d | margin %d | rollback %llu/s | this PC %.0f ms%s",
++                                   transit, int(st.delay), lead_min, static_cast<unsigned long long>(replayed),
++                                   frame_ms, frame_ms >= 15.0 ? " (slow)" : "");
+                 window.set_net_readout(text, quality);
+                 net.delay = int(st.delay);   // the live value, for the summary
+                 ++net.seconds; net.fps_sum += fps; net.fps_min = std::min(net.fps_min, fps);
+@@ -543,6 +588,7 @@ int run(const GbaNetplayLaunch& launch,const GbaNetplayBoot& boot) {
+         }
+         if (match.take_output(output)) {
+             last_present=now;
++            const auto draw_start=GbaNetplayPacer::Clock::now();
+             // Canonical consoles keep no raster. After a mid-frame restore,
+             // wait for a complete private presentation, while audio advances.
+             if (launch.before_present) launch.before_present(simulation.input_machine(launch.local_seat));
+@@ -553,6 +599,10 @@ int run(const GbaNetplayLaunch& launch,const GbaNetplayBoot& boot) {
+                 window.set_view_margins((width-240)/2,(width-240)-(width-240)/2,0,0);
+                 window.present(pixels,presentation->width(),presentation->height());
+             }
++            {
++                const double ms=std::chrono::duration<double,std::milli>(GbaNetplayPacer::Clock::now()-draw_start).count();
++                net.draw_ms+=ms; ++net.draw_n; net.draw_max=std::max(net.draw_max,ms); net.sec_ms+=ms;
++            }
+             std::size_t offset=0;
+             for (const auto& block:output.audio_blocks) {
+                 window.push_audio_block(output.audio.data()+offset,block.count,block.rate);

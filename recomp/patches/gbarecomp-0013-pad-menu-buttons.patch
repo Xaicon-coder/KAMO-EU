@@ -1,0 +1,92 @@
+--- a/src/runtime/host_window.cpp
++++ b/src/runtime/host_window.cpp
+@@ -488,8 +488,8 @@
+     Uint32 runtime_ui_suppress_touch_until = 0;
+     // The menu from a controller: the held direction (a RecompRuntimeUiInput,
+     // or -1) repeats like a held key; the left stick reads as the D-pad; and
+-    // the Select+Start chord that opened it stays hidden from the game until
+-    // both are released.
++    // the Start that closed it stays hidden from the game until
++    // it is released.
+     int runtime_ui_dir = -1;
+     Uint32 runtime_ui_dir_since = 0, runtime_ui_dir_last = 0;
+     int runtime_ui_stick_x = 0, runtime_ui_stick_y = 0;
+@@ -1729,29 +1729,23 @@
+ bool runtime_ui_event(Backend* b, const SDL_Event& e) {
+     RecompRuntimeUi* ui = b->runtime_ui;
+     if (!ui) return false;
+-    // From a controller the menu opens and closes with a stick click (L3/R3,
+-    // which GBA games have no use for) or the Select+Start chord, for
+-    // handhelds whose Guide/Home button belongs to the system. Start also
+-    // closes an open menu.
++    // From a controller the menu opens and closes with a stick click (L3/R3)
++    // or Guide/Home: buttons GBA games have no use for. KAMO: no Select+Start
++    // chord, since both buttons reach the game first (in Kirby, Select drops
++    // the copy ability and Start pauses every player online). Start also
++    // closes an open menu, and is kept from the game until it is released.
+     if (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONUP) {
+         const Uint8 button = e.cbutton.button;
+         const bool down = e.type == SDL_CONTROLLERBUTTONDOWN;
+-        SDL_GameController* pad = SDL_GameControllerFromInstanceID(e.cbutton.which);
+         if (button == SDL_CONTROLLER_BUTTON_LEFTSTICK || button == SDL_CONTROLLER_BUTTON_RIGHTSTICK) {
+             if (down) runtime_ui_toggle(ui);
+             return true;
+         }
+-        if (down && pad &&
+-            ((button == SDL_CONTROLLER_BUTTON_START &&
+-              SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK)) ||
+-             (button == SDL_CONTROLLER_BUTTON_BACK &&
+-              SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START)))) {
+-            b->runtime_ui_chord_held = true;
+-            runtime_ui_toggle(ui);
+-            return true;
+-        }
+         if (button == SDL_CONTROLLER_BUTTON_START && recomp_runtime_ui_is_open(ui)) {
+-            if (down && !b->runtime_ui_chord_held) recomp_runtime_ui_close(ui);
++            if (down) {
++                b->runtime_ui_chord_held = true;  // the closing Start never reaches the game
++                recomp_runtime_ui_close(ui);
++            }
+             return true;
+         }
+     }
+@@ -3734,8 +3728,8 @@
+ #if defined(GBARECOMP_RUNTIME_UI)
+     if (b->runtime_ui && recomp_runtime_ui_is_open(b->runtime_ui))
+         ev.keyinput = 0x03FFu;
+-    // The Select+Start chord was for the menu: keep both from the game until
+-    // they are released, so closing the menu doesn't hand it a held Start.
++    // A Start that closed the menu: keep it (and Select) from the game until
++    // released, so closing the menu doesn't hand it a held Start.
+     if (b->runtime_ui_chord_held) {
+         const bool held = b->controller &&
+             (SDL_GameControllerGetButton(b->controller, SDL_CONTROLLER_BUTTON_START) ||
+--- a/src/runtime/multiplayer_runner.cpp
++++ b/src/runtime/multiplayer_runner.cpp
+@@ -51,7 +51,7 @@
+     return save.flash_enabled() ? save.flash_bytes() : save.sram_enabled() ? save.sram_bytes() : save.eeprom_bytes();
+ }
+ #if defined(GBARECOMP_RUNTIME_UI)
+-// KAMO: the online menu (F1, Esc, Select+Start, a stick click): the same menu as alone, with
++// KAMO: the online menu (F1, Esc, a stick click, Guide): the same menu as alone, with
+ // only what changes this PC (display, sound), the shortcuts and "Save and leave". The match
+ // cannot pause; it keeps running underneath while the menu holds this player's buttons.
+ constexpr const char* kOnlineFpsKey="display.fps_readout";
+@@ -135,7 +135,7 @@
+         {kOnlineFilterKey,"Display","Image filter","HQ2x-HQ4x round off the edges of the pixel art and use more CPU.",
+          RECOMP_RUNTIME_UI_CHOICE,0,4,1,filters,5,nullptr},
+         {kOnlineLeaveKey,"System","Save and leave",
+-         "Saves the match for every player and returns to the menu. Press twice.",
++         "Saves the online match and returns to the menu. Press twice.",
+          RECOMP_RUNTIME_UI_ACTION,0,0,0,nullptr,0,nullptr},
+     };
+     if (boot.ui_extra_items && boot.ui_extra_item_count) {
+@@ -520,7 +520,7 @@
+                         who.replace(at,7,"jugador ");
+                 alert=L("Esperando al ","Waiting for ")+who+" - "+std::to_string((connection.grace_remaining_ms+999)/1000)+" s";
+             } else if (closing || (match.checkpoint_pending() && !boot.finish_tick)) {
+-                alert=L("Guardando la partida con todos...","Saving the match with everyone...");
++                alert=L("Guardando la partida...","Saving the match...");
+             }
+             if (alert!=previous_alert) { window.set_alert(alert.c_str()); previous_alert=alert; }
+         }

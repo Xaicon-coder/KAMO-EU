@@ -1,0 +1,80 @@
+diff --git a/src/runtime/runtime.cpp b/src/runtime/runtime.cpp
+--- a/src/runtime/runtime.cpp
++++ b/src/runtime/runtime.cpp
+@@ -73,6 +73,7 @@
+ #define KAMO_UI_KEY_STRETCH      "display.stretch"
+ #define KAMO_UI_KEY_IMAGE_FILTER "display.image_filter"
+ #define KAMO_UI_KEY_WIDESCREEN   "display.widescreen"
++#define KAMO_UI_KEY_VIEW         "display.view"  // Original, Stretched, then the widescreen distances
+ // Off, then KAMO's view distances (recomp/src/kamo_widescreen.h, kWidescreenDistances).
+ static constexpr int kKamoViewWidths[] = {240, 284, 320, 356, 384};
+ #endif
+@@ -330,6 +331,11 @@
+         for (int i = 0; i < int(std::size(kKamoViewWidths)); ++i)
+             if (kKamoViewWidths[i] == c->kamo_view_width) *out = i;
+     }
++    else if (std::strcmp(item->key, KAMO_UI_KEY_VIEW) == 0) {
++        *out = c->window->stretch() ? 1 : 0;
++        for (int i = 1; i < int(std::size(kKamoViewWidths)); ++i)
++            if (kKamoViewWidths[i] == c->kamo_view_width) *out = 1 + i;
++    }
+     else if (std::strcmp(item->key, KAMO_UI_KEY_IMAGE_FILTER) == 0)  // 0 sharp, 1 smooth, 2-4 HQ2x-HQ4x
+         *out = hqx_scale() >= 2 ? int(hqx_scale()) : c->window->linear_filter() ? 1 : 0;
+ #endif
+@@ -374,6 +380,14 @@
+         c->kamo_view_dirty = true;
+         return 1;
+     }
++    if (std::strcmp(item->key, KAMO_UI_KEY_VIEW) == 0) {
++        const int last = int(std::size(kKamoViewWidths));
++        value = std::clamp(value, 0, last);
++        c->window->set_stretch(value == 1);
++        c->kamo_view_width = value >= 2 ? kKamoViewWidths[value - 1] : kKamoViewWidths[0];
++        c->kamo_view_dirty = true;
++        return 1;
++    }
+     if (std::strcmp(item->key, KAMO_UI_KEY_IMAGE_FILTER) == 0) {
+         // HQx needs gbarecomp-hqx.dll; without it the filter plays as Smooth.
+         if (value >= 2 && !set_hqx_scale(unsigned(value))) value = 1;
+@@ -3633,25 +3647,27 @@
+         // KAMO shows its Options > Display and sound rows instead of the separate linear
+         // filter, integer scaling and scanline rows.
+         {
+-            static const RecompRuntimeUiItem stretch_item{
+-                KAMO_UI_KEY_STRETCH, "Display", "Stretch to fill the screen (16:9)",
+-                "Covers the bars at the sides of a 16:9 screen; the picture looks wider.",
+-                RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr};
++            // One row for how the picture fills the screen: the native picture with bars,
++            // stretched over them, or (where the game may widen its view: KAMO alone, never
++            // online) the true widescreen distances.
++            static const char* const view_choices[] = {
++                "Original", "Stretched", "Widescreen: near", "Widescreen: medium",
++                "Widescreen: far", "Widescreen: farthest"};
++            static const RecompRuntimeUiItem view_item{
++                KAMO_UI_KEY_VIEW, "Display", "Picture",
++                "Original keeps the bars at the sides. Stretched covers them with a wider picture. "
++                "Widescreen shows more of each room; farther shows more, with smaller pixels.",
++                RECOMP_RUNTIME_UI_CHOICE, 0, 5, 1, view_choices, 6, nullptr};
++            static const RecompRuntimeUiItem view_item_native{
++                KAMO_UI_KEY_VIEW, "Display", "Picture",
++                "Original keeps the bars at the sides. Stretched covers them with a wider picture.",
++                RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, view_choices, 2, nullptr};
+             static const char* const filter_choices[] = {"Sharp pixels", "Smooth", "HQ2x", "HQ3x", "HQ4x"};
+             static const RecompRuntimeUiItem filter_item{
+                 KAMO_UI_KEY_IMAGE_FILTER, "Display", "Image filter",
+                 "HQ2x-HQ4x round off the edges of the pixel art and use more CPU.",
+                 RECOMP_RUNTIME_UI_CHOICE, 0, 4, 1, filter_choices, 5, nullptr};
+-            runtime_ui_extras.push_back(stretch_item);
+-            // Only where the game may widen its view (KAMO: alone, never online).
+-            static const char* const widescreen_choices[] = {
+-                "Off", "1 (284x160)", "2 (320x180)", "3 (356x200)", "4 (384x216)"};
+-            static const RecompRuntimeUiItem widescreen_item{
+-                KAMO_UI_KEY_WIDESCREEN, "Display", "True widescreen (beta)",
+-                "Shows more of each room around the picture. Farther distances show more, with "
+-                "smaller pixels.",
+-                RECOMP_RUNTIME_UI_CHOICE, 0, 4, 1, widescreen_choices, 5, nullptr};
+-            if (opts.max_view_width > 240) runtime_ui_extras.push_back(widescreen_item);
++            runtime_ui_extras.push_back(opts.max_view_width > 240 ? view_item : view_item_native);
+             runtime_ui_extras.push_back(filter_item);
+         }
+         runtime_ui_config.features |=

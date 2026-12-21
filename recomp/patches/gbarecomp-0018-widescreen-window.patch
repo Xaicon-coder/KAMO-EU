@@ -1,0 +1,118 @@
+diff --git a/src/runtime/host_window.cpp b/src/runtime/host_window.cpp
+index 9312376..d9dde4f 100644
+--- a/src/runtime/host_window.cpp
++++ b/src/runtime/host_window.cpp
+@@ -3032,6 +3032,15 @@ int HostWindow::fast_forward_multiplier() const {
+         ->assist_fast_forward_multiplier;
+ }
+ 
++// A plain window's size at the current window scale: the view times the
++// scale, or 16:9 at the same height while the picture is stretched.
++static void windowed_size(const Backend* b, int* w, int* h) {
++    *h = b->base_h * b->scale;
++    *w = b->stretch && !b->expanded_view && !b->resize_driven_view
++        ? (*h * 16 + 4) / 9
++        : b->base_w * b->scale;
++}
++
+ void HostWindow::set_fullscreen(int mode) {
+     if (!open_ || !impl_) return;
+     auto* b = static_cast<Backend*>(impl_);
+@@ -3048,6 +3057,15 @@ void HostWindow::set_fullscreen(int mode) {
+     Uint32 flag = mode == 2 ? SDL_WINDOW_FULLSCREEN
+                 : mode == 1 ? SDL_WINDOW_FULLSCREEN_DESKTOP
+                             : 0;
++    if (mode == 2) {
++        // Exclusive fullscreen takes the window's display mode, which SDL otherwise picks
++        // from the window size: a 3x window turned the monitor into 720x480 and the picture
++        // stayed at that size. Use the monitor's own (desktop) mode instead.
++        SDL_DisplayMode desktop{};
++        const int display = SDL_GetWindowDisplayIndex(b->window);
++        if (display >= 0 && SDL_GetDesktopDisplayMode(display, &desktop) == 0)
++            SDL_SetWindowDisplayMode(b->window, &desktop);
++    }
+     if (SDL_SetWindowFullscreen(b->window, flag) == 0) {
+         b->fullscreen = mode;
+         // Record which panel/mode the cadence data now runs on.
+@@ -3076,7 +3094,9 @@ void HostWindow::adjust_scale(int delta) {
+     if (s > 8) s = 8;
+     if (s == b->scale) return;
+     b->scale = s;
+-    SDL_SetWindowSize(b->window, b->base_w * s, b->base_h * s);
++    int w = 0, h = 0;
++    windowed_size(b, &w, &h);
++    SDL_SetWindowSize(b->window, w, h);
+     SDL_SetWindowPosition(b->window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+ }
+ 
+@@ -3138,6 +3158,7 @@ void HostWindow::set_stretch(bool enabled) {
+     stretch_ = enabled;
+     if (!open_ || !impl_) return;
+     auto* b = static_cast<Backend*>(impl_);
++    const bool changed = b->stretch != enabled;
+     b->stretch = enabled;
+ #if !defined(__ANDROID__)
+     // Stretch draws into an explicit rectangle; the native path keeps SDL's
+@@ -3145,6 +3166,23 @@ void HostWindow::set_stretch(bool enabled) {
+     const bool explicit_view = b->expanded_view || b->resize_driven_view || b->integer_scale || enabled;
+     SDL_RenderSetLogicalSize(b->renderer, explicit_view ? 0 : b->base_w, explicit_view ? 0 : b->base_h);
+     if (explicit_view) SDL_RenderSetViewport(b->renderer, nullptr);
++    // A stretched picture may take any shape, so its window may too. In a
++    // window the 16:9 shape is what stretching is for: a window kept at the
++    // GBA's 3:2 showed the very same picture. Switching (from the menu, or at
++    // open) reshapes a plain window around its centre; full screen, a
++    // maximized window and the wide views keep their size.
++    SDL_SetWindowResizable(b->window,
++        explicit_view || b->freely_resizable_window ? SDL_TRUE : SDL_FALSE);
++    const Uint32 flags = SDL_GetWindowFlags(b->window);
++    if (changed && !b->fullscreen && !b->expanded_view && !b->resize_driven_view &&
++        !(flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_MAXIMIZED))) {
++        int old_w = 0, old_h = 0, x = 0, y = 0, w = 0, h = 0;
++        SDL_GetWindowSize(b->window, &old_w, &old_h);
++        SDL_GetWindowPosition(b->window, &x, &y);
++        windowed_size(b, &w, &h);
++        SDL_SetWindowSize(b->window, w, h);
++        SDL_SetWindowPosition(b->window, x + (old_w - w) / 2, y + (old_h - h) / 2);
++    }
+ #endif
+ }
+ 
+diff --git a/tests/host_input/display_contract.cpp b/tests/host_input/display_contract.cpp
+index ea0ec57..40f425d 100644
+--- a/tests/host_input/display_contract.cpp
++++ b/tests/host_input/display_contract.cpp
+@@ -112,6 +112,12 @@ int main(int argc, char** argv) {
+         if (!window.open(3, 240, 160, "Stretch fixture", "raw")) return 3;
+         auto* native = live_window();
+         if (!native) return 4;
++        {
++            int w = 0, h = 0;
++            SDL_GetWindowSize(native, &w, &h);
++            // (Resizable is not checked: the dummy video driver keeps no such flag.)
++            check(w == 853 && h == 480, "a stretched window opens 16:9 at its scale");
++        }
+         SDL_SetWindowSize(native, 1280, 720);
+         window.pump();
+         std::vector<unsigned char> rgb(240 * 160 * 3, 240);
+@@ -128,6 +134,21 @@ int main(int argc, char** argv) {
+         check(red(1, 360) == 240 && red(1278, 360) == 240,
+               "stretch returns when integer scale is turned off");
+         window.set_stretch(false);
++        {
++            int w = 0, h = 0;
++            SDL_GetWindowSize(native, &w, &h);
++            check(w == 720 && h == 480,
++                  "stretch off gives the window back its 3:2 shape");
++        }
++        window.set_stretch(true);
++        {
++            int w = 0, h = 0;
++            SDL_GetWindowSize(native, &w, &h);
++            check(w == 853 && h == 480, "stretch switched on from the menu reshapes the window to 16:9");
++        }
++        window.set_stretch(false);
++        SDL_SetWindowSize(native, 1280, 720);
++        window.pump();
+         window.present(rgb.data());
+         check(!window.stretch() && red(10, 360) == 7 && red(1270, 360) == 7 && red(640, 360) == 240,
+               "native fit keeps its bars once stretch is off");

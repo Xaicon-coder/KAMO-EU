@@ -1,0 +1,177 @@
+diff --git a/src/runtime/host_window.h b/src/runtime/host_window.h
+--- a/src/runtime/host_window.h
++++ b/src/runtime/host_window.h
+@@ -165,6 +165,10 @@
+     // Short vibration where the platform supports it (no-op otherwise).
+     void haptic_pulse(int duration_ms, float strength);
+ 
++    // Screen color simulation (color_lut.h ScreenKind: 0 raw, 1 unlit, 2 frontlit, 3 backlit),
++    // changed while playing. GBARECOMP_SCREEN still wins when set.
++    void set_screen_colors(int kind);
++    int screen_colors() const;
+     void set_fps_readout(bool on);      // presents-per-second in the title bar
+     bool fps_readout() const;
+     // Online: one line under the FPS readout about the connection, after a dot coloured by
+diff --git a/src/runtime/host_window.cpp b/src/runtime/host_window.cpp
+--- a/src/runtime/host_window.cpp
++++ b/src/runtime/host_window.cpp
+@@ -539,6 +539,7 @@
+     std::vector<int16_t> volume_buf;    // scratch for gain != 100
+     // FPS readout (DisplayPerf hotkey): presents/sec in the title bar and on screen.
+     bool         fps_readout = false;
++    int          screen_colors = 0;  // ScreenKind of color_lut
+     double       fps_value = 0.0;   // last readout, also drawn on screen
+     std::string  net_text;              // online connection line under the readout
+     int          net_quality = 0;       // 0 good, 1 fair, 2 poor (the dot's colour)
+@@ -2225,7 +2226,9 @@
+     auto upload_order = runtime::UploadPixelOrder::Rgb24;
+     if (b->texture_format == SDL_PIXELFORMAT_ARGB8888) upload_order = runtime::UploadPixelOrder::Argb8888;
+     else if (b->texture_format == SDL_PIXELFORMAT_ABGR8888) upload_order = runtime::UploadPixelOrder::Abgr8888;
+-    b->color_lut = std::make_unique<runtime::ColorLut>(resolve_color_settings(screen), upload_order);
++    const runtime::ColorSettings colors = resolve_color_settings(screen);
++    b->screen_colors = static_cast<int>(colors.screen);
++    b->color_lut = std::make_unique<runtime::ColorLut>(colors, upload_order);
+     if (!b->color_lut->is_passthrough())
+         b->graded_fb.resize(static_cast<std::size_t>(base_w) * base_h * 3);
+ 
+@@ -3437,6 +3440,24 @@
+     g_settings_menu_requested.store(true);
+ }
+ 
++void HostWindow::set_screen_colors(int kind) {
++    if (!open_ || !impl_ || std::getenv("GBARECOMP_SCREEN")) return;
++    auto* b = static_cast<Backend*>(impl_);
++    kind = std::clamp(kind, 0, static_cast<int>(runtime::ScreenKind::Classic));
++    if (kind == b->screen_colors && b->color_lut) return;
++    auto upload_order = runtime::UploadPixelOrder::Rgb24;
++    if (b->texture_format == SDL_PIXELFORMAT_ARGB8888) upload_order = runtime::UploadPixelOrder::Argb8888;
++    else if (b->texture_format == SDL_PIXELFORMAT_ABGR8888) upload_order = runtime::UploadPixelOrder::Abgr8888;
++    runtime::ColorSettings colors;
++    colors.screen = static_cast<runtime::ScreenKind>(kind);
++    b->color_lut = std::make_unique<runtime::ColorLut>(colors, upload_order);
++    b->screen_colors = kind;  // the graded scratch buffer is sized where it is used
++}
++
++int HostWindow::screen_colors() const {
++    return open_ && impl_ ? static_cast<const Backend*>(impl_)->screen_colors : 0;
++}
++
+ void HostWindow::set_fps_readout(bool on) {
+     if (!open_ || !impl_) return;
+     auto* b = static_cast<Backend*>(impl_);
+@@ -3943,6 +3964,8 @@
+ int  HostWindow::window_scale() const { return 1; }
+ void HostWindow::set_linear_filter(bool /*enabled*/) {}
+ bool HostWindow::linear_filter() const { return false; }
++void HostWindow::set_screen_colors(int) {}
++int HostWindow::screen_colors() const { return 0; }
+ void HostWindow::set_integer_scale(bool) {}
+ bool HostWindow::integer_scale() const { return false; }
+ void HostWindow::set_stretch(bool) {}
+diff --git a/src/runtime/runtime.cpp b/src/runtime/runtime.cpp
+--- a/src/runtime/runtime.cpp
++++ b/src/runtime/runtime.cpp
+@@ -74,6 +74,9 @@
+ #define KAMO_UI_KEY_IMAGE_FILTER "display.image_filter"
+ #define KAMO_UI_KEY_WIDESCREEN   "display.widescreen"
+ #define KAMO_UI_KEY_VIEW         "display.view"  // Original, Stretched, then the widescreen distances
++#define KAMO_UI_KEY_COLORS       "display.colors"     // color_lut ScreenKind 0-3
++#define KAMO_UI_KEY_SCANLINES    "display.scanlines"  // off, light, medium, strong
++static constexpr int kKamoScanlineStrengths[] = {0, 25, 45, 65};
+ // Off, then KAMO's view distances (recomp/src/kamo_widescreen.h, kWidescreenDistances).
+ static constexpr int kKamoViewWidths[] = {240, 284, 320, 356, 384};
+ #endif
+@@ -331,6 +334,14 @@
+         for (int i = 0; i < int(std::size(kKamoViewWidths)); ++i)
+             if (kKamoViewWidths[i] == c->kamo_view_width) *out = i;
+     }
++    else if (std::strcmp(item->key, KAMO_UI_KEY_COLORS) == 0) *out = c->window->screen_colors();
++    else if (std::strcmp(item->key, KAMO_UI_KEY_SCANLINES) == 0) {
++        *out = 0;
++        if (c->window->scanlines())
++            for (int i = 1; i < int(std::size(kKamoScanlineStrengths)); ++i)
++                if (c->window->scanline_strength() >= kKamoScanlineStrengths[i]) *out = i;
++        if (c->window->scanlines() && *out == 0) *out = 1;
++    }
+     else if (std::strcmp(item->key, KAMO_UI_KEY_VIEW) == 0) {
+         *out = c->window->stretch() ? 1 : 0;
+         for (int i = 1; i < int(std::size(kKamoViewWidths)); ++i)
+@@ -380,6 +391,15 @@
+         c->kamo_view_dirty = true;
+         return 1;
+     }
++    if (std::strcmp(item->key, KAMO_UI_KEY_COLORS) == 0) {
++        c->window->set_screen_colors(std::clamp(value, 0, 3));
++        return 1;
++    }
++    if (std::strcmp(item->key, KAMO_UI_KEY_SCANLINES) == 0) {
++        value = std::clamp(value, 0, int(std::size(kKamoScanlineStrengths)) - 1);
++        c->window->set_scanlines(value > 0, value > 0 ? kKamoScanlineStrengths[value] : 35);
++        return 1;
++    }
+     if (std::strcmp(item->key, KAMO_UI_KEY_VIEW) == 0) {
+         const int last = int(std::size(kKamoViewWidths));
+         value = std::clamp(value, 0, last);
+@@ -3654,21 +3674,36 @@
+                 "Original", "Stretched", "Widescreen: near", "Widescreen: medium",
+                 "Widescreen: far", "Widescreen: farthest"};
+             static const RecompRuntimeUiItem view_item{
+-                KAMO_UI_KEY_VIEW, "Display", "Picture",
++                KAMO_UI_KEY_VIEW, "Graphics", "Picture",
+                 "Original keeps the bars at the sides. Stretched covers them with a wider picture. "
+                 "Widescreen shows more of each room; farther shows more, with smaller pixels.",
+                 RECOMP_RUNTIME_UI_CHOICE, 0, 5, 1, view_choices, 6, nullptr};
+             static const RecompRuntimeUiItem view_item_native{
+-                KAMO_UI_KEY_VIEW, "Display", "Picture",
++                KAMO_UI_KEY_VIEW, "Graphics", "Picture",
+                 "Original keeps the bars at the sides. Stretched covers them with a wider picture.",
+                 RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, view_choices, 2, nullptr};
+             static const char* const filter_choices[] = {"Sharp pixels", "Smooth", "HQ2x", "HQ3x", "HQ4x"};
+             static const RecompRuntimeUiItem filter_item{
+-                KAMO_UI_KEY_IMAGE_FILTER, "Display", "Image filter",
++                KAMO_UI_KEY_IMAGE_FILTER, "Graphics", "Image filter",
+                 "HQ2x-HQ4x round off the edges of the pixel art and use more CPU.",
+                 RECOMP_RUNTIME_UI_CHOICE, 0, 4, 1, filter_choices, 5, nullptr};
++            static const char* const color_choices[] = {
++                "Vivid", "Game Boy Advance", "GBA SP (front light)", "GBA SP (backlight)"};
++            static const RecompRuntimeUiItem colors_item{
++                KAMO_UI_KEY_COLORS, "Graphics", "Screen colors",
++                "Vivid shows the game's colors as they are. The others imitate the colors of a real "
++                "console's screen.",
++                RECOMP_RUNTIME_UI_CHOICE, 0, 3, 1, color_choices, 4, nullptr};
++            static const char* const scanline_choices[] = {"Off", "Light", "Medium", "Strong"};
++            static const RecompRuntimeUiItem scanlines_kamo_item{
++                KAMO_UI_KEY_SCANLINES, "Graphics", "Scanlines",
++                "Thin dark lines across the picture, like an old screen. They show from 2x the "
++                "game's size.",
++                RECOMP_RUNTIME_UI_CHOICE, 0, 3, 1, scanline_choices, 4, nullptr};
+             runtime_ui_extras.push_back(opts.max_view_width > 240 ? view_item : view_item_native);
+             runtime_ui_extras.push_back(filter_item);
++            runtime_ui_extras.push_back(colors_item);
++            runtime_ui_extras.push_back(scanlines_kamo_item);
+         }
+         runtime_ui_config.features |=
+ #else
+@@ -3678,6 +3713,10 @@
+             RECOMP_RUNTIME_UI_STANDARD_AUDIO |
+             RECOMP_RUNTIME_UI_STANDARD_VOLUME |
+             RECOMP_RUNTIME_UI_STANDARD_RESUME;
++#if defined(KAMO_BACK_TO_MENU)
++        // Volume 0 mutes; the separate Audio switch is not offered (Options has none either).
++        runtime_ui_config.features &= ~RECOMP_RUNTIME_UI_STANDARD_AUDIO;
++#endif
+         if (!opts.expose_assist_tools) {
+             runtime_ui_config.features |=
+                 RECOMP_RUNTIME_UI_STANDARD_SAVE_STATE |
+diff --git a/src/runtime/host_window_web.cpp b/src/runtime/host_window_web.cpp
+--- a/src/runtime/host_window_web.cpp
++++ b/src/runtime/host_window_web.cpp
+@@ -446,6 +446,8 @@
+ bool HostWindow::linear_filter()const{return impl_&&backend(impl_)->shared.control.filter.load()==1;}
+ // Browser presentation uses the page's own controls rather than the desktop
+ // launcher/runtime menu. These optional desktop effects are unavailable there.
++void HostWindow::set_screen_colors(int) {}
++int HostWindow::screen_colors() const { return 0; }
+ void HostWindow::set_integer_scale(bool) {}
+ bool HostWindow::integer_scale() const { return false; }
+ void HostWindow::set_stretch(bool) {}

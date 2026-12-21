@@ -1,0 +1,183 @@
+--- a/src/runtime/host_window.cpp
++++ b/src/runtime/host_window.cpp
+@@ -514,6 +514,7 @@
+     SDL_Scancode bind_sc[10] = {};      // indexed by GBA KEYINPUT bit
+ #if defined(GBARECOMP_GBA_PAD_BINDS)
+     std::string input_config_dir;
++    std::string keybinds_path;          // KAMO: keybinds.ini, re-read by reload_input_bindings()
+     std::string preferred_pad_guid;
+     int pad_buttons[20] = {};
+     int pad_axes[20] = {};
+@@ -1228,9 +1229,10 @@
+ // A=X, B=Z, L=C, R=V, Start=Return, Select=RShift, D-pad=arrows.
+ // (This supersedes the pre-launcher hardcoded Z/X/A/S layout — one defaults
+ // source across the recomp ecosystem; rebind in the launcher to taste.)
++// KAMO: A=Z, B=X (Z, the leftmost key, jumps; X attacks), as KAMO's controls page shows.
+ const SDL_Scancode kDefaultBinds[10] = {
+-    SDL_SCANCODE_X,       // A
+-    SDL_SCANCODE_Z,       // B
++    SDL_SCANCODE_Z,       // A
++    SDL_SCANCODE_X,       // B
+     SDL_SCANCODE_RSHIFT,  // Select
+     SDL_SCANCODE_RETURN,  // Start
+     SDL_SCANCODE_RIGHT,   // Right
+@@ -2929,6 +2931,31 @@
+     }
+ }
+ 
++// keybinds.ini [player1] over the built-in defaults (KAMO: also when the in-game menu changed it).
++static void apply_keybinds(Backend* b) {
++    std::memcpy(b->bind_sc, kDefaultBinds, sizeof(kDefaultBinds));
++    if (b->keybinds_path.empty()) return;
++    ini_scan_section(b->keybinds_path.c_str(), "player1",
++                     [b](const char* key, const char* val) {
++        for (const auto& bk : kBindKeys) {
++            if (SDL_strcasecmp(key, bk.name) != 0) continue;
++            SDL_Scancode sc = scancode_from_name(val);
++            b->bind_sc[bk.bit] = sc;   // "None"/unknown => unbound (UNKNOWN)
++            return;
++        }
++    });
++}
++
++// KAMO: the in-game menu rewrote keybinds.ini / input.ini; use them from the next poll.
++void HostWindow::reload_input_bindings() {
++    if (!open_ || !impl_) return;
++    auto* b = static_cast<Backend*>(impl_);
++    apply_keybinds(b);
++#if defined(GBARECOMP_GBA_PAD_BINDS)
++    if (!b->input_config_dir.empty()) load_controller_bindings(b);
++#endif
++}
++
+ void HostWindow::load_input_config(const char* dir,
+                                    bool assist_tools_default,
+                                    int fast_forward_multiplier_default,
+@@ -2947,15 +2974,8 @@
+ #endif
+ 
+     // keybinds.ini [player1] (recomp-ui generic format, scancode names).
+-    ini_scan_section(keybinds_path.c_str(), "player1",
+-                     [b](const char* key, const char* val) {
+-        for (const auto& bk : kBindKeys) {
+-            if (SDL_strcasecmp(key, bk.name) != 0) continue;
+-            SDL_Scancode sc = scancode_from_name(val);
+-            b->bind_sc[bk.bit] = sc;   // "None"/unknown => unbound (UNKNOWN)
+-            return;
+-        }
+-    });
++    b->keybinds_path = keybinds_path;
++    apply_keybinds(b);
+ 
+     // config.ini [KeyMap] (keycode names with Ctrl+/Alt+/Shift+ prefixes).
+     ini_scan_section(config_path.c_str(), "KeyMap",
+@@ -3720,6 +3740,17 @@
+         }
+ #endif
+     }
++    // KAMO: the left stick moves too, added to the d-pad and its binds (a gamepad
++    // without a usable d-pad, or a player used to the stick). Half a tilt counts.
++    if (b->controller && SDL_GameControllerGetAttached(b->controller)) {
++        constexpr int kStickPress = 16000;
++        const int sx = SDL_GameControllerGetAxis(b->controller, SDL_CONTROLLER_AXIS_LEFTX);
++        const int sy = SDL_GameControllerGetAxis(b->controller, SDL_CONTROLLER_AXIS_LEFTY);
++        if (sx >= kStickPress) keys &= static_cast<uint16_t>(~(1u << 4));   // Right
++        if (sx <= -kStickPress) keys &= static_cast<uint16_t>(~(1u << 5));  // Left
++        if (sy <= -kStickPress) keys &= static_cast<uint16_t>(~(1u << 6));  // Up
++        if (sy >= kStickPress) keys &= static_cast<uint16_t>(~(1u << 7));   // Down
++    }
+     if (b->touch_controls) {
+         const uint16_t touch_buttons = active_touch_buttons(b);
+         keys &= static_cast<uint16_t>(~touch_buttons);
+--- a/src/runtime/host_window.h
++++ b/src/runtime/host_window.h
+@@ -89,6 +89,8 @@
+                            int fast_forward_multiplier_default = 4,
+                            const char* config_filename = "config.ini",
+                            const char* keybinds_filename = "keybinds.ini");
++    // KAMO: re-read keybinds.ini and input.ini after the in-game menu changed them.
++    void reload_input_bindings();
+ 
+     // Live window/audio controls (hotkey + launcher-driven). All no-ops when
+     // the window isn't open or this build has no SDL2.
+--- a/src/runtime/multiplayer_launch.h
++++ b/src/runtime/multiplayer_launch.h
+@@ -37,6 +37,10 @@
+     const void* ui_extra_items=nullptr;
+     std::size_t ui_extra_item_count=0;
+     void (*ui_changed)(const char* key,int value)=nullptr;
++    // KAMO: the game's own rows (RunOptions::ui_get / ui_set / ui_action), e.g. its controls.
++    int (*ui_get)(const char* key,int* value_out)=nullptr;
++    int (*ui_set)(const char* key,int value)=nullptr;
++    int (*ui_action)(const char* key)=nullptr;
+ };
+ 
+ // Host relay over ICE: the agents the lobby's waiting room connected, handed to
+--- a/src/runtime/multiplayer_runner.cpp
++++ b/src/runtime/multiplayer_runner.cpp
+@@ -85,6 +85,7 @@
+     else if (!std::strcmp(item->key,kOnlineStretchKey)) *out=w.stretch();
+     else if (!std::strcmp(item->key,kOnlineFilterKey))  // 0 sharp, 1 smooth, 2-4 HQ2x-HQ4x
+         *out=hqx_scale()>=2 ? int(hqx_scale()) : w.linear_filter() ? 1 : 0;
++    else if (m->boot->ui_get) return m->boot->ui_get(item->key,out);
+     else return 0;
+     return 1;
+ }
+@@ -104,6 +105,10 @@
+         if (value>=2 && !set_hqx_scale(unsigned(value))) value=1;
+         if (value<2) set_hqx_scale(0);
+         w.set_linear_filter(value>=1);
++    } else if (m->boot->ui_set && m->boot->ui_set(item->key,value)) {
++        // The game's own rows; its controls are this PC's only and apply at once.
++        if (!std::strncmp(item->key,"input.",6)) w.reload_input_bindings();
++        return 1;
+     } else return 0;
+     int now=0;  // kamo.ini keeps the setting for the next game
+     if (m->boot->ui_changed && online_menu_get(opaque,item,&now)) m->boot->ui_changed(item->key,now);
+@@ -120,7 +125,11 @@
+         recomp_runtime_ui_close(m->ui);
+         return 1;
+     }
+-    return 1;  // the game's own rows (KAMO's shortcut list) do nothing
++    // The game's own rows (KAMO's controls; its shortcut list does nothing).
++    if (m->boot->ui_action && m->boot->ui_action(item->key)) {
++        if (!std::strncmp(item->key,"input.",6)) m->window->reload_input_bindings();
++    }
++    return 1;
+ }
+ 
+ void open_online_menu(OnlineMenu& m,HostWindow& window,const GbaNetplayBoot& boot) {
+--- a/src/runtime/runtime.cpp
++++ b/src/runtime/runtime.cpp
+@@ -425,6 +425,9 @@
+         runtime_ui_get(opaque, item, &now);
+         c->opts->ui_changed(item->key, now);
+     }
++    // KAMO: "input.*" rows rewrite the game's bindings; play with them right away.
++    if (handled && c && c->window && item && item->key && std::strncmp(item->key, "input.", 6) == 0)
++        c->window->reload_input_bindings();
+     return handled;
+ }
+ 
+@@ -464,7 +467,12 @@
+         recomp_runtime_ui_close(c->ui);
+         return 1;
+     }
+-    if (c->opts && c->opts->ui_action) return c->opts->ui_action(item->key);
++    if (c->opts && c->opts->ui_action) {
++        const int handled = c->opts->ui_action(item->key);
++        if (handled && c->window && std::strncmp(item->key, "input.", 6) == 0)
++            c->window->reload_input_bindings();  // KAMO: e.g. "restore the default controls"
++        return handled;
++    }
+     return 0;
+ }
+ 
+@@ -1754,6 +1762,7 @@
+             boot.stretch=args.stretch;
+             boot.ui_extra_items=opts.ui_extra_items; boot.ui_extra_item_count=opts.ui_extra_item_count;
+             boot.ui_changed=opts.ui_changed;
++            boot.ui_get=opts.ui_get; boot.ui_set=opts.ui_set; boot.ui_action=opts.ui_action;
+             if (args.frames_set) {
+                 if (args.frames<=0) throw std::invalid_argument("invalid netplay frame limit");
+                 boot.finish_tick=static_cast<std::uint32_t>(args.frames);

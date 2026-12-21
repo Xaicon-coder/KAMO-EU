@@ -1,0 +1,919 @@
+# GBARecomp configuration for Kirby & The Amazing Mirror (Europe, B8KP).
+[program]
+name         = "Kirby & The Amazing Mirror (Europe)"
+id           = "kamo_b8kp"
+load_address = 0x08000000
+size         = 0x01000000
+entry_pc     = 0x080000C0
+
+[identity]
+sha1 = "6f478a455383a2a12378f292581dfd7300300700"
+md5  = "1c759edf84a20174989588664bbbec55"
+
+[[extra_func]]
+addr = 0x08000000
+mode = "arm"
+note = "ROM header branch to reset vector; runtime dispatch miss"
+
+[[extra_func]]
+addr = 0x0815014C
+mode = "thumb"
+note = "runtime dispatch miss (m4a sound engine)"
+
+[[extra_func]]
+addr = 0x08152CC4
+mode = "thumb"
+note = "runtime dispatch miss (m4a sound engine)"
+
+[[extra_func]]
+addr = 0x08152E3A
+mode = "thumb"
+note = "runtime dispatch miss (m4a sound engine)"
+
+[[extra_func]]
+addr = 0x08146E68
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08146F24
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08146FD0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147098
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081470FC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147160
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081471D4
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0814723C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081472D0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081475AC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147668
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147790
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0814785C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147940
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081479E4
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147AD0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147B80
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147C64
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147D10
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147DD0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147EF8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08147FC4
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081480A8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0814814C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08148244
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081482E8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08148344
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081483AC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08148498
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0814854C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081485F0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0814994C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0814995C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149968
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0814999C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081499F8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149A54
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149A68
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149A7C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149A94
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149AA8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149ABC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149AD0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149AE4
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149AF8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149B10
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149B24
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149C18
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149C78
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08149CC0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150164
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150184
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081501E8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150274
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150280
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150286
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150294
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0815029A
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081502A8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081502C2
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081502CA
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081502D2
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081502D8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081502DE
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081502EC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081502F2
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150300
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150314
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150328
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08152F18
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08152F2A
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08152FC6
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08153AC0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081545D2
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08154CA8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08154CCC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08155450
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08155464
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F0C4
+mode = "thumb"
+note = "runtime dispatch miss (EU, multiplayer probe)"
+
+[[extra_func]]
+addr = 0x080206DC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F200
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F27C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F30C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F390
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F4F8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F558
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F5F4
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F674
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F6DC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802F84C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802FC50
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802FD18
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802FD3C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0802FEC0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08030060
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08030098
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x080300A4
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x080300DC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x080301B8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0803D6F0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0803D70C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0803D72C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0803D82A
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099BC8
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099BEC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099C48
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099C62
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099C68
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099E88
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099E8E
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099E9A
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099F38
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099F48
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099F54
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099F5C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099FC6
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08099FEE
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A01A
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A03C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A094
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A14E
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A194
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A1BC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A1D0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A1D4
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A1FE
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A678
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A7E0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A7EC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A814
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809A9CA
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0812093C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081501CC
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081501F4
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0815020C
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150214
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150230
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150242
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x08150334
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0815033A
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809EFD0
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x0809FD88
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x080A3C24
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[extra_func]]
+addr = 0x081531B4
+mode = "thumb"
+note = "runtime dispatch miss (EU)"
+
+[[code_copy]]
+runtime_start = 0x03006C50
+source_start  = 0x08159850
+size          = 0x40
+name          = "iwram_routine_6C50"
+note          = "reached in link sessions; register block copy with IME masked (EU source)"
+
+[[code_copy]]
+runtime_start = 0x030068E0
+source_start  = 0x08159890
+size          = 0x180
+name          = "iwram_routine_68E0"
+note          = "interrupt-time routine; 0x180 bytes verified against RAM (EU source)"
+
+[[extra_func]]
+addr = 0x03006C50
+mode = "arm"
+note = "iwram_routine_6C50 entry (code_copy)"
+
+[[extra_func]]
+addr = 0x030068E0
+mode = "arm"
+note = "iwram_routine_68E0 entry (code_copy)"
+
+# Widescreen hooks (EU addresses). Values are replaced at runtime by
+# recomp/src/kamo_widescreen.cpp only when a widescreen view is active;
+# with the native 240x160 view every callback keeps the original immediate.
+
+[[thumb_alu_immediate_override]]
+addr = 0x08156B1C
+note = "sprite draw: x + width >= 0 (left screen limit)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x08156B22
+note = "sprite draw: x <= 240 (right screen limit)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x08156FA8
+note = "affine sprite draw: x + width >= 0 (left screen limit)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x08156FAE
+note = "affine sprite draw: x <= 240 (right screen limit)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x081570DA
+note = "affine sprite part: x + width >= 0 (left screen limit)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x081570DE
+note = "affine sprite part: x <= 240 (right screen limit)"
+
+# The same routines' vertical limits (y + height >= 0, y <= 160), for the taller widescreen views.
+[[thumb_alu_immediate_override]]
+addr = 0x08156B2C
+note = "sprite draw: y + height >= 0 (top screen limit)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x08156B34
+note = "sprite draw: y <= 160 (bottom screen limit)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x08156FBA
+note = "affine sprite draw: y + height >= 0 (top screen limit)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x08156FC0
+note = "affine sprite draw: y <= 160 (bottom screen limit)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x081570CA
+note = "affine sprite part: y + height >= 0 (top screen limit)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x081570CE
+note = "affine sprite part: y <= 160 (bottom screen limit)"
+
+# Object spawn and despawn windows around the camera, widened for the widescreen distances
+# (kamo_widescreen.cpp, sprite_limits). Without widescreen the callback keeps every value.
+
+[[thumb_alu_immediate_override]]
+addr = 0x0800A0F2
+note = "room objects: camera block - 2 (left of the spawn window), player 1"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0800A100
+note = "room objects: camera block - 2 (top of the spawn window), player 1"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0800A1EC
+note = "room objects: spawn window width, 21 blocks"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0800A20E
+note = "room objects: spawn window height, 16 blocks"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0800A718
+note = "scroll spawn: camera block - 2 (left spawn column), player 1"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0800A722
+note = "scroll spawn: camera block - 2 (top spawn row), player 1"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0800A68C
+note = "scroll spawn: right spawn column, left column + 19"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0800A6D4
+note = "scroll spawn: bottom spawn row, top row + 14"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0800A34C
+note = "scroll spawn column: rows covered, 14 blocks"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0800A4F8
+note = "scroll spawn row: columns covered, 19 blocks"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D7C4
+note = "object despawn: |x - camera centre| <= 168"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D7D8
+note = "object despawn: |y - camera centre| <= 128"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D802
+note = "object despawn (spawn point): |x - camera centre| <= 168"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D81A
+note = "object despawn (spawn point): |y - camera centre| <= 128"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D8B4
+note = "object despawn (other objects): |x - camera centre| <= 168"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D8C8
+note = "object despawn (other objects): |y - camera centre| <= 128"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D942
+note = "effect despawn: |x - camera centre| <= 168"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D956
+note = "effect despawn: |y - camera centre| <= 128"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D9A6
+note = "HUD offscreen-Kirby test: x - 120 (screen centre)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D9B4
+note = "HUD offscreen-Kirby test: |x - centre| > 135"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D9BE
+note = "HUD offscreen-Kirby test: y - 80 (screen centre)"
+
+[[thumb_alu_immediate_override]]
+addr = 0x0803D9CC
+note = "HUD offscreen-Kirby test: |y - centre| > 95"

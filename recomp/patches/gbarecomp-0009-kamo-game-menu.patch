@@ -1,0 +1,187 @@
+--- a/src/runtime/host_window.cpp
++++ b/src/runtime/host_window.cpp
+@@ -105,6 +105,12 @@
+ namespace gbarecomp {
+ 
+ namespace {
++std::string g_runtime_ui_font;  // set_runtime_ui_font(): the in-game menu's TrueType font
++}  // namespace
++
++void set_runtime_ui_font(const char* ttf_path) { g_runtime_ui_font = ttf_path ? ttf_path : ""; }
++
++namespace {
+ 
+ // System hotkey ids (config.ini [KeyMap] rows this host implements). Reset,
+ // PauseDimmed and ToggleRenderer are intentionally absent — gbarecomp has no
+@@ -1390,6 +1396,13 @@
+     io.IniFilename = nullptr;
+     io.LogFilename = nullptr;
+     ImGui::StyleColorsDark();
++    if (!g_runtime_ui_font.empty()) {
++        // Checked first: ImGui asserts on a font file it cannot open.
++        if (std::FILE* font = std::fopen(g_runtime_ui_font.c_str(), "rb")) {
++            std::fclose(font);
++            io.Fonts->AddFontFromFileTTF(g_runtime_ui_font.c_str(), 18.0f);
++        }
++    }
+ #if defined(__ANDROID__)
+     io.ConfigFlags |= ImGuiConfigFlags_IsTouchScreen;
+     io.FontGlobalScale = 1.75f;
+@@ -1730,6 +1743,12 @@
+         recomp_runtime_ui_open(ui);
+         return true;
+     }
++    // F1 opens and closes the menu from the keyboard (Shift+F1 is the save-slot key).
++    if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F1 &&
++        !(e.key.keysym.mod & KMOD_SHIFT)) {
++        if (!e.key.repeat) runtime_ui_toggle(ui);
++        return true;
++    }
+     // A focused text field owns the keyboard. ImGui already saw this event
+     // (ImGui_ImplSDL2_ProcessEvent runs first in pump()), so the field is
+     // receiving the keystrokes; mapping them to navigation as well would move
+@@ -3583,6 +3602,9 @@
+             Uint16 mods = e.key.keysym.mod;
+             if (sym == SDLK_ESCAPE) {
+                 ev.quit = true;
++            } else if (sym == SDLK_F1 && !(mods & KMOD_SHIFT) && !b->runtime_ui) {
++                // No game menu (an online match): F1 does what Esc does there.
++                ev.quit = true;
+             } else if (sym >= SDLK_F1 && sym <= SDLK_F9) {
+                 int slot = static_cast<int>(sym - SDLK_F1) + 1;
+                 if (mods & KMOD_SHIFT) ev.save_slot = slot;
+--- a/src/runtime/runtime.cpp
++++ b/src/runtime/runtime.cpp
+@@ -67,6 +67,12 @@
+ #include "recomp_runtime_ui.h"
+ #include "touch_controls_ui.h"
+ #endif
++#if defined(KAMO_BACK_TO_MENU)
++#include "hq2x_filter.h"
++// KAMO's own rows in the in-game menu, the same as its Options > Display and sound.
++#define KAMO_UI_KEY_STRETCH      "display.stretch"
++#define KAMO_UI_KEY_IMAGE_FILTER "display.image_filter"
++#endif
+ 
+ #include <algorithm>
+ #include <cctype>
+@@ -310,6 +316,11 @@
+     else if (std::strcmp(item->key, RECOMP_RUNTIME_UI_KEY_RESOLUTION_SCALE) == 0 && c->internal_resolution)
+         *out = *c->internal_resolution;
+     else if (std::strcmp(item->key, RECOMP_RUNTIME_UI_KEY_LINEAR_FILTER) == 0) *out = c->window->linear_filter();
++#if defined(KAMO_BACK_TO_MENU)
++    else if (std::strcmp(item->key, KAMO_UI_KEY_STRETCH) == 0) *out = c->window->stretch();
++    else if (std::strcmp(item->key, KAMO_UI_KEY_IMAGE_FILTER) == 0)  // 0 sharp, 1 smooth, 2-4 HQ2x-HQ4x
++        *out = hqx_scale() >= 2 ? int(hqx_scale()) : c->window->linear_filter() ? 1 : 0;
++#endif
+     else if (std::strcmp(item->key, RECOMP_RUNTIME_UI_KEY_INTEGER_SCALE) == 0) *out = c->window->integer_scale();
+     else if (std::strcmp(item->key, GBARECOMP_UI_KEY_SCANLINES) == 0) *out = c->window->scanlines();
+     else if (std::strcmp(item->key, GBARECOMP_UI_KEY_SCANLINE_STRENGTH) == 0) *out = c->window->scanline_strength();
+@@ -338,9 +349,22 @@
+     return 1;
+ }
+ 
+-int runtime_ui_set(void* opaque, const RecompRuntimeUiItem* item, int value) {
++int runtime_ui_set_value(void* opaque, const RecompRuntimeUiItem* item, int value) {
+     auto* c = static_cast<RuntimeUiContext*>(opaque);
+     if (!c || !c->window || !item) return 0;
++#if defined(KAMO_BACK_TO_MENU)
++    if (std::strcmp(item->key, KAMO_UI_KEY_STRETCH) == 0) {
++        c->window->set_stretch(value != 0);
++        return 1;
++    }
++    if (std::strcmp(item->key, KAMO_UI_KEY_IMAGE_FILTER) == 0) {
++        // HQx needs gbarecomp-hqx.dll; without it the filter plays as Smooth.
++        if (value >= 2 && !set_hqx_scale(unsigned(value))) value = 1;
++        if (value < 2) set_hqx_scale(0);
++        c->window->set_linear_filter(value >= 1);
++        return 1;
++    }
++#endif
+     if (std::strcmp(item->key, RECOMP_RUNTIME_UI_KEY_FULLSCREEN) == 0) c->window->set_fullscreen(value);
+     else if (std::strcmp(item->key, RECOMP_RUNTIME_UI_KEY_WINDOW_SCALE) == 0)
+         c->window->adjust_scale(value - c->window->window_scale());
+@@ -392,6 +416,18 @@
+     return 1;
+ }
+ 
++// Every change from the menu, then told to the game (RunOptions::ui_changed).
++int runtime_ui_set(void* opaque, const RecompRuntimeUiItem* item, int value) {
++    const int handled = runtime_ui_set_value(opaque, item, value);
++    auto* c = static_cast<RuntimeUiContext*>(opaque);
++    if (handled && c && c->opts && c->opts->ui_changed && item && item->key) {
++        int now = value;
++        runtime_ui_get(opaque, item, &now);
++        c->opts->ui_changed(item->key, now);
++    }
++    return handled;
++}
++
+ int runtime_ui_action(void* opaque, const RecompRuntimeUiItem* item) {
+     auto* c = static_cast<RuntimeUiContext*>(opaque);
+     if (!c || !item) return 0;
+@@ -3554,8 +3590,27 @@
+             };
+             runtime_ui_extras.push_back(resolution_item);
+         }
++#if defined(KAMO_BACK_TO_MENU)
++        // KAMO shows its Options > Display and sound rows instead of the separate linear
++        // filter, integer scaling and scanline rows.
++        {
++            static const RecompRuntimeUiItem stretch_item{
++                KAMO_UI_KEY_STRETCH, "Display", "Stretch to fill the screen (16:9)",
++                "Covers the bars at the sides of a 16:9 screen; the picture looks wider.",
++                RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr};
++            static const char* const filter_choices[] = {"Sharp pixels", "Smooth", "HQ2x", "HQ3x", "HQ4x"};
++            static const RecompRuntimeUiItem filter_item{
++                KAMO_UI_KEY_IMAGE_FILTER, "Display", "Image filter",
++                "HQ2x-HQ4x round off the edges of the pixel art and use more CPU.",
++                RECOMP_RUNTIME_UI_CHOICE, 0, 4, 1, filter_choices, 5, nullptr};
++            runtime_ui_extras.push_back(stretch_item);
++            runtime_ui_extras.push_back(filter_item);
++        }
++        runtime_ui_config.features |=
++#else
+         runtime_ui_config.features |=
+             RECOMP_RUNTIME_UI_STANDARD_LINEAR_FILTER |
++#endif
+             RECOMP_RUNTIME_UI_STANDARD_AUDIO |
+             RECOMP_RUNTIME_UI_STANDARD_VOLUME |
+             RECOMP_RUNTIME_UI_STANDARD_RESUME;
+@@ -3564,6 +3619,7 @@
+                 RECOMP_RUNTIME_UI_STANDARD_SAVE_STATE |
+                 RECOMP_RUNTIME_UI_STANDARD_LOAD_STATE;
+         }
++#if !defined(KAMO_BACK_TO_MENU)
+         runtime_ui_config.features |= RECOMP_RUNTIME_UI_STANDARD_INTEGER_SCALE;
+         RecompRuntimeUiItem scanlines_item{};
+         scanlines_item.key = GBARECOMP_UI_KEY_SCANLINES;
+@@ -3581,6 +3637,7 @@
+         strength_item.maximum = 100;
+         strength_item.step = 5;
+         runtime_ui_extras.push_back(strength_item);
++#endif
+ #if !defined(__ANDROID__)
+         runtime_ui_config.features |=
+             RECOMP_RUNTIME_UI_STANDARD_FULLSCREEN |
+--- a/src/runtime/runtime.h
++++ b/src/runtime/runtime.h
+@@ -287,6 +287,9 @@
+     // choice, and stepping one with -/+ is unusable.
+     int (*ui_get_text)(const char* key, char* buf, std::size_t buf_len) = nullptr;
+     int (*ui_set_text)(const char* key, const char* value) = nullptr;
++    // Told after the player changes any setting in the in-game menu (engine keys included),
++    // so the game can keep it in its own settings file. Null = nothing told.
++    void (*ui_changed)(const char* key, int value) = nullptr;
+ 
+     // Requests recomp-ui's physically-small/high-density touch presentation:
+     // near-full-screen panels, larger hit targets, and touch-oriented footer
+@@ -390,4 +393,8 @@
+ // The launcher uses this to decide whether an empty BIOS selection can Play.
+ bool has_recompiled_bios();
+ 
++// A TrueType font for the in-game menu, loaded when the game window opens (call before
++// run_game). Empty or unreadable keeps ImGui's built-in font.
++void set_runtime_ui_font(const char* ttf_path);
++
+ }  // namespace gbarecomp

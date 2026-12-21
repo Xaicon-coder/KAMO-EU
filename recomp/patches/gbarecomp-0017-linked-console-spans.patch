@@ -1,0 +1,97 @@
+diff --git a/src/runtime/multiplayer_session.cpp b/src/runtime/multiplayer_session.cpp
+index 908f62c..f6d2c6e 100644
+--- a/src/runtime/multiplayer_session.cpp
++++ b/src/runtime/multiplayer_session.cpp
+@@ -164,6 +164,21 @@ void GbaMultiplayerSession::run_until(std::uint64_t target) {
+     unsigned zero_cycle_passes = 0;
+     while (cycle_ < target) {
+         const auto cpu_start = profile ? ProfileClock::now() : ProfileClock::time_point{};
++        // KAMO: how far a console may run before the others catch up. A cable transfer
++        // started now cannot complete inside that span: 63 cycles covers the fastest
++        // normal-mode clock. While every console sits in multiplayer mode, as this game
++        // keeps them, the shortest transfer takes 5755 cycles (GbaLinkHub), so the span can
++        // be much longer; device events still shorten it.
++        std::uint64_t slice_cap = 63;
++        {
++            bool all_multiplayer = true;
++            for (const auto& m : machines_) {
++                auto& mio = m->bus.io();
++                all_multiplayer = all_multiplayer && mio.serial_device() == m->session_endpoint_ &&
++                    !(mio.read16(0x134) & 0x8000) && (mio.read16(0x128) & 0x3000) == 0x2000;
++            }
++            if (all_multiplayer) slice_cap = kMultiplayerSliceCycles;
++        }
+         // Simultaneous CPU edges have stable manifest order. Every device is
+         // already at cycle_, so even a transfer begun by either CPU sees the
+         // peer's state at that same time, never a host scheduling artifact.
+@@ -178,9 +193,12 @@ void GbaMultiplayerSession::run_until(std::uint64_t target) {
+                 continue;
+             }
+             instance.timing.cycles = cycle_;
+-            auto bind_start = profile ? ProfileClock::now() : ProfileClock::time_point{};
+-            bind(instance);
+-            if (profile) binding_time += ProfileClock::now() - bind_start;
++            // KAMO: a dispatch comes back at every guest function return, after 16-37 cycles
++            // on average, long before its deadline. It used to wait there for a pass that
++            // ticked every console's devices: about 20,000 passes a frame with four consoles,
++            // one console running in each. It now goes on within the same span.
++            for (bool again = false;; again = true) {
++            const auto before = instance.timing.cycles;
+             const auto& e=instance.execution;
+             const bool ram_callback=e.ram_dispatch && e.cpu.R[15]>=0x02000000 && e.cpu.R[15]<0x04000000 &&
+                 (!e.ram_dispatch_filter || e.ram_dispatch_filter(e.cpu.R[15],(e.cpu.cpsr&CPSR_T_BIT) ? 1 : 0));
+@@ -189,11 +207,13 @@ void GbaMultiplayerSession::run_until(std::uint64_t target) {
+                 // Native BIOS services (no BIOS image) only run at BIOS addresses.
+                 ((!e.bios_hook && !e.bios_dispatch_hook) || instance.bus.native_bios()) &&
+                 !gba::g_rom_read16_override && !gba::g_rom_read32_override;
+-            if (native_slices_ && generated && !ram_callback) {
++            const bool sliced = native_slices_ && generated && !ram_callback;
++            std::uint64_t deadline = cycle_;
++            if (sliced) {
+                 // No newly started cable transfer can complete within this
+                 // lookahead (normal 8-bit fast clock takes 64 cycles).
+                 // Existing device events and the caller's boundary shorten it.
+-                auto deadline=cycle_+std::min<std::uint64_t>(target-cycle_,63);
++                deadline=cycle_+std::min<std::uint64_t>(target-cycle_,slice_cap);
+                 for (const auto& machine : machines_) {
+                     const auto& device_io=machine->bus.io();
+                     auto distance=std::min({machine->ppu.cycles_until_next_event(),
+@@ -201,8 +221,13 @@ void GbaMultiplayerSession::run_until(std::uint64_t target) {
+                         device_io.cycles_until_next_timer_event(),device_io.cycles_until_next_sio_event()});
+                     deadline=std::min(deadline,cycle_+distance);
+                 }
+-                runtime_session_begin_slice(deadline);
+-            } else runtime_session_begin_instruction();
++            }
++            if (again && (!sliced || instance.timing.cycles >= deadline)) break;
++            auto bind_start = profile ? ProfileClock::now() : ProfileClock::time_point{};
++            bind(instance);
++            if (profile) binding_time += ProfileClock::now() - bind_start;
++            if (sliced) runtime_session_begin_slice(deadline);
++            else runtime_session_begin_instruction();
+             runtime_set_return_yield(native_slices_ && generated && return_yields_);
+             if (profile) ++dispatches;
+             try { runtime_dispatch(g_cpu.R[15]); }
+@@ -212,6 +237,8 @@ void GbaMultiplayerSession::run_until(std::uint64_t target) {
+             capture(instance);
+             if (profile) binding_time += ProfileClock::now() - bind_start;
+             instance.timing.cycles += io.take_dma_steal_cycles();
++            if (!sliced || io.halted() || instance.timing.cycles == before) break;
++            }
+         }
+         if (profile) cpu_time += ProfileClock::now() - cpu_start;
+         const auto schedule_start = profile ? ProfileClock::now() : ProfileClock::time_point{};
+diff --git a/src/runtime/multiplayer_session.h b/src/runtime/multiplayer_session.h
+index f9fc06f..a591bf9 100644
+--- a/src/runtime/multiplayer_session.h
++++ b/src/runtime/multiplayer_session.h
+@@ -81,6 +81,9 @@ private:
+     std::unique_ptr<gba::GbaWirelessDomain> wireless_;
+     std::vector<std::uint8_t> link_state() const;
+     std::uint64_t cycle_ = 0;
++    // KAMO: the longest span a console runs alone while every console is in multiplayer
++    // serial mode (run_until). Well under the shortest multiplayer transfer, 5755 cycles.
++    static constexpr std::uint64_t kMultiplayerSliceCycles = 1023;
+     bool native_slices_ = false;
+     bool return_yields_ = true;
+     bool owned_device_intervals_ = true;

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "KAMO-EU",
+  "repo": "Xaicon-coder/KAMO-EU",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Kirby & The Amazing Mirror (Europe) ROM (.gba).",
+      "role": "game",
+      "formats": [{ "type": "file", "extensions": ["gba"] }],
+      "dumps": [
+        { "name": "Kirby & The Amazing Mirror (Europe) (En,Fr,De,Es,It)", "size": 16777216, "crc32": "4f07c618" }
+      ]
+    }
+  ],
+  "start": {
+    "program": ["KAMO.exe"],
+    "args": ["--use-rom", "{input:game}"]
+  }
+}

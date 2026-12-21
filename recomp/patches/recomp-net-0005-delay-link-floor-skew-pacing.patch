@@ -1,0 +1,76 @@
+--- a/src/sched/rnet_sched.c
++++ b/src/sched/rnet_sched.c
+@@ -785,6 +785,27 @@
+  * peer sits at lead≈+D with debt_ms=0. Pace the ahead seat before invent. */
+ static uint32_t g_ts_ahead_streak;
+ 
++/* KAMO: a lead of 0 is not enough to call this seat ahead. Real matches (2 seats over a LAN,
++ * 3 seats over a host relay) settled with one seat at lead ~0 and the other at ~D: when D rose
++ * from 5 to 9, the whole raise went to the seat that was already comfortable (lead 5 -> 12)
++ * while the other stayed at 0 -- every delay the controller chose left one player stalling,
++ * fps 56-57, every second "poor". The lead a seat should hold is about D - 1 - the one-way
++ * transit in ticks (half the link RTT); a lead two ticks under that is phase skew, so pace it
++ * like a negative lead. Without an RTT yet, keep the old rule (lead < 0). */
++static int np_ahead_lead_limit(void)
++{
++    uint32_t rtt = sched_rtt_ms();
++    uint32_t tick = g_ts_tick_ema_ms ? g_ts_tick_ema_ms : 17u;
++    int expected;
++    int limit;
++
++    if (rtt < 1u || rtt > 1000u)
++        return 0;
++    expected = sched_delay() - 1 - (int)((rtt / 2u + tick - 1u) / tick);
++    limit = expected - 1; /* paced while lead <= expected - 2 */
++    return limit > 0 ? limit : 0;
++}
++
+ static void np_timesync_note_ahead_skew(int remote_lead)
+ {
+     uint32_t add;
+@@ -797,7 +818,7 @@
+         return;
+     }
+     /* remote_lead = hr - sim; negative ⇒ we are past confirmed tip. */
+-    if (remote_lead >= 0) {
++    if (remote_lead >= np_ahead_lead_limit()) {
+         g_ts_ahead_streak = 0u;
+         return;
+     }
+@@ -1514,8 +1535,13 @@
+      * host waiting on that seat's pace, not transit: a 3-seat host relay showed miss=939 per
+      * mille at late avg 1 ms, and each raise bought nothing. Raise only when rows are late by
+      * a real share of a tick or the lead fell further. */
++    /* KAMO (0.6.4): ...unless those few ms add up. Waiting 3-4 ms on most frames is what
++     * separates 60 fps from 50: a 3-seat LAN room sat at delay 3 for minutes at 48-51 fps on
++     * every PC, rows late by a few ms each, while the same room at delay 6 ran at 59.7. Raise
++     * when the window's waits cost 5 % of its time (about 3 fps), whatever each one was. */
+     if (miss_per_mille > 20u && late_n > 0u &&
+-        ((late_sum / late_n) * 4u >= tick_ms || lead_min < -1)) {
++        ((late_sum / late_n) * 4u >= tick_ms || lead_min < -1 ||
++         (uint64_t)late_sum * 20u >= (uint64_t)ticks * tick_ms)) {
+         uint32_t late_avg = late_n ? (late_sum / late_n) : 0u;
+         int bump = (int)((late_avg + tick_ms - 1u) / tick_ms);
+         if (bump < 1)
+@@ -1543,6 +1569,21 @@
+         int floor_d = RB_AUTO_DELAY_LOWER_FLOOR;
+         if (g_sb.force_turn)
+             floor_d = RB_FORCE_TURN_DELAY_FLOOR;
++        /* KAMO: and never under the link: the round trip in ticks plus two. The lead is
++         * this seat's view only: a host at lead 7 lowered 8 -> 3 in one step while its
++         * guests sat at lead 0, and 3 then held for minutes with every second poor. A
++         * relayed input crosses two links (guest -> host -> guest), about one round trip;
++         * a 35 ms link keeps 5, a LAN keeps 3. Raises are not held back by this. */
++        {
++            uint32_t rtt = sched_rtt_ms();
++            if (rtt >= 1u && rtt <= 1000u) {
++                int link_d = 2 + (int)((rtt + tick_ms - 1u) / tick_ms);
++                if (link_d > rb_delay_max())
++                    link_d = rb_delay_max();
++                if (target < d && target < link_d)
++                    target = link_d < d ? link_d : d;
++            }
++        }
+         if (target < floor_d)
+             target = floor_d;
+     }

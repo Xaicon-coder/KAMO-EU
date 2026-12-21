@@ -1,0 +1,105 @@
+diff --git a/src/gba/gba_ppu.h b/src/gba/gba_ppu.h
+--- a/src/gba/gba_ppu.h
++++ b/src/gba/gba_ppu.h
+@@ -180,6 +180,8 @@
+     // Active output dimensions = vanilla + active margins (== 240/160 when OFF).
+     uint32_t render_width()  const { return kScreenWidth  + extra_left_ + extra_right_; }
+     uint32_t render_height() const { return kScreenHeight + extra_top_ + extra_bottom_; }
++    // Rows above native Y=0 this frame (g_ws_native_view_top, else the top margin).
++    uint32_t native_top() const;
+     std::size_t render_bytes() const {
+         return static_cast<std::size_t>(render_width()) * render_height() * 3;
+     }
+@@ -384,6 +386,10 @@
+ // All BG, OBJ, window and authored-margin coordinates share this origin.
+ // The native renderer ignores it; it is never serialized as guest state.
+ extern "C" int g_ws_native_view_left;
++// The same for native Y=0: negative keeps the configured top margin; otherwise
++// clamped to [0, render_height - 160]. Lets a view taller than 160 lines slide
++// the native picture down/up at the top/bottom of a scene.
++extern "C" int g_ws_native_view_top;
+ extern "C" int g_ws_pillarbox;  // Step C policy: black margins on non-field screens
+ extern "C" int g_ws_pillarbox_left;
+ extern "C" int g_ws_pillarbox_right;
+diff --git a/src/gba/gba_ppu.cpp b/src/gba/gba_ppu.cpp
+--- a/src/gba/gba_ppu.cpp
++++ b/src/gba/gba_ppu.cpp
+@@ -48,6 +48,7 @@
+ extern "C" int (*g_ws_affine_filter_provider)(int, int) = nullptr;
+ extern "C" int g_ws_authored_margin_layers = 0;
+ extern "C" int g_ws_native_view_left = -1;
++extern "C" int g_ws_native_view_top = -1;
+ 
+ // Widescreen pillarbox (Step C policy): when nonzero, the wide path renders the
+ // margin columns (outside the central 240) as solid black instead of extended
+@@ -155,7 +156,7 @@
+         const std::size_t center_x = extra_left_ * 3u;
+         for (std::size_t y = 0; y < kScreenHeight; ++y) {
+             std::memcpy(center.data() + y * kNativeStride,
+-                        latched_fb_.data() + (y + extra_top_) * wide_stride + center_x,
++                        latched_fb_.data() + (y + native_top()) * wide_stride + center_x,
+                         kNativeStride);
+         }
+         w.bytes(center.data(), center.size());
+@@ -201,7 +202,7 @@
+         const std::size_t wide_stride = render_width() * 3u;
+         const std::size_t center_x = extra_left_ * 3u;
+         for (std::size_t y = 0; y < kScreenHeight; ++y) {
+-            std::memcpy(work_fb_.data() + (y + extra_top_) * wide_stride + center_x,
++            std::memcpy(work_fb_.data() + (y + native_top()) * wide_stride + center_x,
+                         native_latch.data() + y * kNativeStride,
+                         kNativeStride);
+         }
+@@ -2766,8 +2767,9 @@
+         return;
+     }
+     const uint32_t ow = render_width();
+-    for (int y = -static_cast<int>(extra_top_); y < static_cast<int>(kScreenHeight + extra_bottom_); ++y) {
+-        render_scanline_wide(rgb, y, dispcnt, io, vram, oam, pal, ow, extra_left_, extra_top_);
++    const int top = static_cast<int>(native_top());
++    for (int y = -top; y < static_cast<int>(render_height()) - top; ++y) {
++        render_scanline_wide(rgb, y, dispcnt, io, vram, oam, pal, ow, extra_left_, static_cast<uint32_t>(top));
+     }
+ }
+ 
+@@ -3103,7 +3105,8 @@
+     // The enhanced surface consumes only published raster inputs. Its tile
+     // stack and history never replace native pixels or advance device time.
+     GbaHighResolutionFrame* hd = high_resolution_.get();
+-    const bool hd_line = hd && hd->begin_line(int(y), extra_left_, extra_top_,
++    const uint32_t top = native_top();
++    const bool hd_line = hd && hd->begin_line(int(y), extra_left_, top,
+         dispcnt, affine_io.data(), vram, pal,
+         foreign_presentation_internal::background() ||
+         foreign_presentation_internal::screen_overlay() ? nullptr : high_resolution_provider_,
+@@ -3137,18 +3140,23 @@
+     // Host-authored extra rows use this frame's published state once, at
+     // scanline zero. They never run emulated scanline timing or affine updates.
+     if (y == 0 && (extra_top_ || extra_bottom_)) {
+-        for (int sy = -static_cast<int>(extra_top_); sy < static_cast<int>(kScreenHeight + extra_bottom_); ++sy) {
++        for (int sy = -static_cast<int>(top); sy < static_cast<int>(render_height() - top); ++sy) {
+             if (sy >= 0 && sy < static_cast<int>(kScreenHeight)) continue;
+             render_scanline_wide(work_fb_.data(), sy, dispcnt, io, vram, oam, pal,
+-                                 render_width(), extra_left_, extra_top_);
+-            if (hd) hd->upscale_line(unsigned(sy + int(extra_top_)),
+-                work_fb_.data() + size_t(sy + int(extra_top_)) * render_width() * 3);
++                                 render_width(), extra_left_, top);
++            if (hd) hd->upscale_line(unsigned(sy + int(top)),
++                work_fb_.data() + size_t(sy + int(top)) * render_width() * 3);
+         }
+     }
+     render_scanline_wide(work_fb_.data(), y, dispcnt, affine_io.data(),
+-                         vram, oam, pal, render_width(), extra_left_, extra_top_, hd_line ? hd : nullptr);
+-    if (hd && !hd_line) hd->upscale_line(y + extra_top_,
+-        work_fb_.data() + size_t(y + extra_top_) * render_width() * 3);
++                         vram, oam, pal, render_width(), extra_left_, top, hd_line ? hd : nullptr);
++    if (hd && !hd_line) hd->upscale_line(y + top,
++        work_fb_.data() + size_t(y + top) * render_width() * 3);
++}
++
++uint32_t GbaPpu::native_top() const {
++    if (g_ws_native_view_top < 0) return extra_top_;
++    return std::min(static_cast<uint32_t>(g_ws_native_view_top), extra_top_ + extra_bottom_);
+ }
+ 
+ void GbaPpu::note_affine_reference_write(unsigned bg, bool y_axis) {

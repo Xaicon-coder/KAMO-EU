@@ -1,0 +1,81 @@
+# Checks every pull request (and main) on GitHub's machines. The game itself cannot be built
+# here: that needs the ROM, and the ROM never leaves a player's PC. So this checks what can be
+# checked without it: the repository holds no game content, every patch still applies to the
+# submodule it targets, and the tool scripts parse. Contributors still run tools/kamo_test.ps1
+# on their own PC with their own ROM.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: No game content or secrets
+        shell: bash
+        run: |
+          # Files this change adds or modifies (pull request: against its base; push: the commit).
+          if [ -n "${{ github.base_ref }}" ]; then
+            git fetch -q origin "${{ github.base_ref }}"
+            files=$(git diff --name-only --diff-filter=AM "origin/${{ github.base_ref }}...HEAD")
+          else
+            files=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD 2>/dev/null || git ls-files)
+          fi
+          bad=0
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              generated/*|local/*|build*/*|recomp_cache/*)
+                echo "::error file=$f::build output or local file: never commit it"; bad=1 ;;
+            esac
+            case "${f,,}" in
+              *.gba|*.agb|*.sav|*.state|*.srm|*.ss[0-9]|*bios*.bin|*netplay_secret*|*.paired)
+                echo "::error file=$f::game content, save or secret: never commit it"; bad=1 ;;
+            esac
+            if [ -f "$f" ] && [ "$(stat -c %s "$f")" -gt 5242880 ]; then
+              echo "::error file=$f::file over 5 MB; the repository holds no large binaries"; bad=1
+            fi
+          done <<< "$files"
+          exit $bad
+
+      - name: Patches apply to their vendored copies
+        shell: bash
+        run: |
+          # Only the copies KAMO patches; GBARecomp's other nested ones are not needed here.
+          apply() {  # name, checkout: the series in order, as recomp/CMakeLists.txt applies it
+            local n=0
+            for p in $(ls recomp/patches/"$1"-*.patch 2>/dev/null | sort); do
+              git -C "$2" apply --reverse --check "$GITHUB_WORKSPACE/$p" >/dev/null 2>&1 || \
+              git -C "$2" apply --whitespace=nowarn "$GITHUB_WORKSPACE/$p" \
+                || { echo "::error file=$p::does not apply to $2"; exit 1; }
+              n=$((n + 1))
+            done
+            echo "$1: $n patches apply"
+          }
+          apply gbarecomp external/gbarecomp
+          apply recomp-net external/gbarecomp/external/recomp-net
+          apply recomp-ui external/recomp-ui
+
+      - name: Tool scripts parse
+        shell: bash
+        run: |
+          for f in tools/*.sh; do bash -n "$f" || { echo "::error file=$f::bash syntax error"; exit 1; }; done
+          pwsh -NoProfile -Command '
+            $bad = 0
+            Get-ChildItem tools, .claude -Recurse -Filter *.ps1 | ForEach-Object {
+              $errors = $null
+              [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors) | Out-Null
+              foreach ($e in $errors) { Write-Host "::error file=$($_.FullName)::$($e.Message)"; $bad = 1 }
+            }
+            exit $bad'
