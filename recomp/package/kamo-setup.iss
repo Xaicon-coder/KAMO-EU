@@ -1,5 +1,5 @@
 ; KAMO-EU installer (Inno Setup 6). Built by tools/kamo_package.ps1:
-;   ISCC /DAppVersion=0.7.0 /DSourceDir=<package folder> /DOutputDir=<dir> kamo-setup.iss
+;   ISCC /DAppVersion=1.0.0 /DSourceDir=<package folder> /DOutputDir=<dir> kamo-setup.iss
 ; Installs for the current user (no administrator rights), so KAMO-EU can update itself. The
 ; player picks their ROM once, on the installer's ROM page; it is checked against the
 ; supported European dump and remembered in rom.cfg. Updates run this installer silently.

@@ -230,6 +230,7 @@ if(GBARECOMP_STATIC_RELEASE)
         -lmingw32
         ${SDL2_MAIN_LIBRARY}
         ${SDL2_LIBRARY}
+        -liconv
         -lm
         -lkernel32 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32
         -lversion -luuid -ladvapi32 -lsetupapi -lshell32 -ldinput8

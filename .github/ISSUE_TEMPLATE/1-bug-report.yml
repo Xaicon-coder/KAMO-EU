@@ -14,7 +14,7 @@ body:
     attributes:
       label: Before you report
       options:
-        - label: I am on the latest beta release and searched the [existing issues](https://github.com/Xaicon-coder/KAMO-EU/issues?q=is%3Aissue).
+        - label: I am on the latest release and searched the [existing issues](https://github.com/Xaicon-coder/KAMO-EU/issues?q=is%3Aissue).
           required: true
 
   - type: textarea
@@ -50,7 +50,7 @@ body:
     attributes:
       label: KAMO-EU version
       description: The number in the name of the zip you downloaded.
-      placeholder: "0.7.0-beta"
+      placeholder: "1.0.0"
     validations:
       required: true
 

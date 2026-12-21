@@ -10,7 +10,7 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [x] RecompLauncher save, settings and log paths are declared for backup and uninstall handling.
 - [x] The complete automated suite passes: boot, link2, link4, subgames, net-delay,
   net-rollback and peers4.
-- [ ] Existing player data is migrated safely when started through RecompLauncher.
+- [x] Existing player data is migrated safely when started through RecompLauncher.
 - [ ] A real 3–4-player match is verified between separate PCs.
 - [ ] A portable release is package-tested together with a standalone start without the launcher.
 - [ ] The final stable release is published as a full GitHub release, not a pre-release.

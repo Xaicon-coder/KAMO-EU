@@ -86,7 +86,7 @@ jobs:
           $version = "${{ steps.info.outputs.version }}"
           $files = "dist/KAMO-EU-Setup-$version.exe", "dist/KAMO-EU-$version-Windows-x64.zip", "dist/SHA256SUMS.txt"
           foreach ($f in $files) { if (-not (Test-Path $f)) { throw "missing $f" } }
-          $flags = @("--title", "KAMO-EU $version (beta)", "--generate-notes", "--target", $env:GITHUB_SHA, "--prerelease")
+          $flags = @("--title", "KAMO-EU $version", "--generate-notes", "--target", $env:GITHUB_SHA)
           if ("${{ inputs.draft }}" -eq "true") { $flags += "--draft" }
           gh release create "v$version" @files @flags
           if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }

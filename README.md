@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
+  <img alt="Status: stable" src="https://img.shields.io/badge/status-stable-green">
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-blue">
   <img alt="License: MIT (KAMO sources)" src="https://img.shields.io/badge/license-MIT-green">
 </p>
@@ -20,10 +20,10 @@
 </p>
 
 > [!IMPORTANT]
-> **KAMO-EU is a beta European adaptation of the original USA KAMO project
+> **KAMO-EU is a stable European adaptation of the original USA KAMO project
 > ([OmegaElMegadivo/KAMO](https://github.com/OmegaElMegadivo/KAMO)) to Kirby & The Amazing
-> Mirror (Europe, En,Fr,De,Es,It, game code B8KP). There is no official release yet: expect
-> rough edges.**
+> Mirror (Europe, En,Fr,De,Es,It, game code B8KP). The project’s first stable release is
+> available: some specific features remain beta.**
 >
 > KAMO-EU does not include the game. You need your own legally dumped ROM of **Kirby & The
 > Amazing Mirror (Europe, En,Fr,De,Es,It)** (SHA-1
@@ -50,9 +50,9 @@ reproduced by the GBARecomp runtime.
 
 | | |
 |---|---|
-| European ROM (B8KP) port | 🧪 Beta: recompiled EU game, fully static, widescreen hooks remapped; no official release yet |
+| European ROM (B8KP) port | ✅ Stable: recompiled EU game, fully static, widescreen hooks remapped |
 | Single player | ✅ Playable |
-| True widescreen 16:9, single player | 🧪 Beta (0.7.0): four view distances, HUD at the screen edges |
+| True widescreen 16:9, single player | 🧪 Beta: four view distances, HUD at the screen edges |
 | Online co-op, 2 players (public and private rooms) | ✅ Tested between two PCs |
 | Online co-op, 3–4 players | 🧪 Testing: no port to open (direct ICE links, 0.6.0); not yet played between real PCs |
 | LAN / Direct IP rooms, 2–4 players, no sign-in | 🧪 Testing: not yet played in a real match |
@@ -65,7 +65,7 @@ See the [roadmap](docs/ROADMAP.md) for details.
 
 ## Playing
 
-1. Download the latest beta from the
+1. Download the latest stable release from the
    [releases](https://github.com/Xaicon-coder/KAMO-EU/releases) page:
    `KAMO-EU-Setup-<version>.exe` (installer) or `KAMO-EU-<version>-Windows-x64.zip` (portable),
    and run it. It asks for your ROM once: only the European release (En,Fr,De,Es,It), SHA-1

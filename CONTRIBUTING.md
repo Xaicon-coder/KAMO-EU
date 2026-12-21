@@ -78,8 +78,8 @@ Bump the version in `project()` of `recomp/CMakeLists.txt`, build, run the tests
 `.github/workflows/release.yml` does all of the above when a version tag is pushed:
 
 ```powershell
-git tag v0.7.0      # must match the version in recomp/CMakeLists.txt
-git push origin v0.7.0
+git tag v1.0.0      # must match the version in recomp/CMakeLists.txt
+git push origin v1.0.0
 ```
 
 It checks out the tag, recompiles the ROM, builds from scratch, runs every test, packages, and

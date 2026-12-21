@@ -1,7 +1,7 @@
-# Packages a built KAMO for players: the KAMO folder, the portable zip, the installer
+# Packages a standalone release build of KAMO for players: the KAMO folder, the portable zip, the installer
 # (Inno Setup 6) and SHA256SUMS.txt, all in -OutDir. No ROM, BIOS or save is ever included.
 param(
-    [string]$BuildDir = "build-recomp",
+    [string]$BuildDir = "build-release-recomp",
     [string]$OutDir = "dist"
 )
 $ErrorActionPreference = "Stop"
@@ -15,8 +15,11 @@ if (Test-Path $pkg) { Remove-Item -Recurse -Force $pkg }
 New-Item -ItemType Directory -Force "$pkg\assets\fonts", "$pkg\assets\kamo", "$pkg\licenses", "$pkg\third-party" | Out-Null
 
 $build = Join-Path $root $BuildDir
-Copy-Item "$build\KAMO.exe", "$build\SDL2.dll", "$build\libgcc_s_seh-1.dll", "$build\libstdc++-6.dll",
-          "$build\libwinpthread-1.dll", "$build\gbarecomp-hqx.dll" $pkg
+Copy-Item "$build\KAMO.exe" $pkg
+foreach ($runtimeDll in "gbarecomp-hqx.dll", "SDL2.dll", "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll") {
+    $source = Join-Path $build $runtimeDll
+    if (Test-Path $source) { Copy-Item $source $pkg }
+}
 # The HQ2x-HQ4x filters' library (LGPL-2.1-or-later) ships with its complete source: the folder
 # gbarecomp-hqx.dll is built from, with its build file, authors and license.
 Copy-Item -Recurse external/gbarecomp/third_party/hqx "$pkg\third-party\hqx"
