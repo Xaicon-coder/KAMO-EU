@@ -43,8 +43,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
-Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
 
 [CustomMessages]
 es.RomTitle=Tu copia del juego
@@ -65,6 +66,15 @@ en.RomWrong=That file is not Kirby & The Amazing Mirror (Europe). KAMO only work
 en.PlayNow=Play now
 en.DesktopIcon=Create a desktop shortcut
 en.DeleteSaves=Delete your saved games too?%n%nIf you choose No, they stay in:%n%1%nInstalling KAMO again in the same folder carries on from them.
+it.RomTitle=La tua copia del gioco
+it.RomSubtitle=KAMO non include il gioco. Scegli la tua ROM di Kirby & The Amazing Mirror (Europe).
+it.RomText=Scegli il file .gba della tua copia di Kirby & The Amazing Mirror (Europe). Si fa una sola volta: KAMO lo ricorderà.
+it.RomLabel=File ROM (.gba):
+it.RomMissing=Scegli il file .gba della tua ROM per continuare.
+it.RomWrong=Questo file non è Kirby & The Amazing Mirror (Europe). KAMO funziona solo con quella versione.
+it.PlayNow=Gioca ora
+it.DesktopIcon=Crea un collegamento sul desktop
+it.DeleteSaves=Vuoi eliminare anche i salvataggi?%n%nSe scegli No, restano in:%n%1%nReinstallando KAMO nella stessa cartella riprendi da lì.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"
