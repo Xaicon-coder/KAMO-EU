@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "kamo_language.h"
 #include "runtime.h"
 
 namespace kamo {
@@ -19,7 +20,7 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
 // when an online match ends: the room must not stay listed while KAMO keeps running.
 void close_online(int result);
 
-// The system language is Spanish (KAMO's texts are in Spanish then, English otherwise).
-bool use_spanish();
+// The system language: KAMO's texts follow it (English, Spanish or Italian).
+Language use_language();
 
 }  // namespace kamo

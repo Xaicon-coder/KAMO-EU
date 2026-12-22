@@ -1,0 +1,14 @@
+local.properties
+signing.local.properties
+*.jks
+*.keystore
+build/
+app/build/
+*.apk
+*.aab
+*.gba
+*.agb
+*.sav
+*.srm
+*.state
+*.paired

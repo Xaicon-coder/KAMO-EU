@@ -17,7 +17,7 @@ namespace kamo {
 namespace {
 
 std::filesystem::path g_dir;  // kamo.ini's folder
-bool g_spanish = false;
+Language g_language = Language::English;
 
 // The footer GBARecomp's menu builds, and the same in plain words.
 constexpr const char* kFooter = "Select  Select    Back  Back    D-pad / Arrows  Navigate";
@@ -160,10 +160,15 @@ const std::unordered_map<std::string, const char*>& spanish_texts() {
 const char* translate(const char* text) {
     if (!text || !text[0]) return nullptr;
     if (std::strcmp(text, "OPEN") == 0) return "";  // action rows show no value
-    if (std::strcmp(text, kFooter) == 0)
-        return g_spanish ? "Enter / A: elegir    Esc / B: volver    Flechas / cruceta: moverse"
-                         : "Enter / A: select    Esc / B: back    Arrows / D-pad: move";
-    if (!g_spanish) return nullptr;
+    if (std::strcmp(text, kFooter) == 0) {
+        if (g_language == Language::Spanish)
+            return "Enter / A: elegir    Esc / B: volver    Flechas / cruceta: moverse";
+        if (g_language == Language::Italian)
+            return "Invio / A: scegli    Esc / B: torna    Frecce / croce: muovi";
+        return "Enter / A: select    Esc / B: back    Arrows / D-pad: move";
+    }
+    if (g_language == Language::Italian) return italian_text(text);
+    if (g_language != Language::Spanish) return nullptr;
     const auto& texts = spanish_texts();
     const auto found = texts.find(text);
     return found == texts.end() ? nullptr : found->second;
@@ -321,7 +326,7 @@ void menu_changed(const char* key, int value) {
 
 void setup_game_menu(gbarecomp::RunOptions& options, const std::filesystem::path& dir) {
     g_dir = dir;
-    g_spanish = use_spanish();
+    g_language = use_language();
     recomp_runtime_ui_set_translator(translate);
     // KAMO's menu colours over GBARecomp's GBA theme, and the menu's font.
     launcher_theme_load_game_overrides((dir / "assets" / "kamo" / "menu" / "game-menu-theme.ini").string().c_str());

@@ -11,8 +11,8 @@ First stable release of the European KAMO port.
 - RecompLauncher save, settings and log paths.
 - `RECOMPLAUNCHER_DATA` support and one-time migration of existing portable data.
 - Correct peer test execution on Windows.
-- Installer and portable ZIP releases.
-- Windows installer available in English, Spanish and Italian.
+- Installer, portable ZIP and Android APK releases.
+- KAMO's interface, online banners and Windows installer available in English, Spanish and Italian.
 - SHA-256 verification for downloads.
 
 ## Beta features

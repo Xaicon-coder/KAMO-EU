@@ -58,6 +58,7 @@ reproduced by the GBARecomp runtime.
 | LAN / Direct IP rooms, 2–4 players, no sign-in | 🧪 Testing: not yet played in a real match |
 | Continue an online match | ✅ |
 | Installer and automatic updates | ✅ |
+| Interface languages | ✅ English, Spanish and Italian (follows the system language) |
 | Coverage of every level, boss and sub-game in multiplayer | 🔨 In progress |
 | macOS and Linux builds | 🧪 Testing: build from source, untested |
 

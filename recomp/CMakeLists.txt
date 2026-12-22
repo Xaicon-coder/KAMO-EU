@@ -103,42 +103,56 @@ set(KAMO_INCLUDES
     "${KAMO_GBARECOMP_DIR}/src/runtime"
     "${KAMO_GBARECOMP_DIR}/src/gba")
 
-# KAMO.exe: the game, KAMO's own menu (ROM setup, Play alone / online, options) and updater.
-add_executable(KAMO src/main.cpp src/kamo_game.cpp)
-target_compile_definitions(KAMO PRIVATE KAMO_VERSION="${PROJECT_VERSION}")
-target_include_directories(KAMO PRIVATE
+# KAMO.exe on desktop; Android loads libmain.so and its SDL_main entry instead.
+if(ANDROID)
+    add_library(main SHARED src/main.cpp src/kamo_game.cpp)
+else()
+    add_executable(KAMO src/main.cpp src/kamo_game.cpp)
+endif()
+set(KAMO_ANDROID_TARGET main)
+if(NOT ANDROID)
+    set(KAMO_ANDROID_TARGET KAMO)
+endif()
+target_compile_definitions(${KAMO_ANDROID_TARGET} PRIVATE KAMO_VERSION="${PROJECT_VERSION}")
+target_include_directories(${KAMO_ANDROID_TARGET} PRIVATE
     "${KAMO_RECOMP_UI_DIR}/src"
     "${KAMO_RECOMP_UI_DIR}/src/third_party"
     "${KAMO_RECOMP_UI_DIR}/src/third_party/imgui"
     "${KAMO_RECOMP_UI_DIR}/src/third_party/imgui/backends")
 if(WIN32)
-    target_link_libraries(KAMO PRIVATE winhttp bcrypt ws2_32 opengl32 dxgi)
+    target_link_libraries(${KAMO_ANDROID_TARGET} PRIVATE winhttp bcrypt ws2_32 opengl32 dxgi)
     # A window application: Windows opens no console window next to the game. main() still
     # runs (MinGW's WinMain calls it); a terminal that starts KAMO still gets its messages.
-    set_target_properties(KAMO PROPERTIES WIN32_EXECUTABLE TRUE)
+    set_target_properties(${KAMO_ANDROID_TARGET} PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
-target_include_directories(KAMO PRIVATE ${KAMO_INCLUDES})
-target_link_gbarecomp_runtime_stack(KAMO kamo_generated gbarecomp_netplay)
-gbarecomp_target_netplay_identity(KAMO "${CMAKE_CURRENT_SOURCE_DIR}" "${KAMO_GENERATED_DIR}")
-gbarecomp_stage_mingw_runtime(KAMO)
+target_include_directories(${KAMO_ANDROID_TARGET} PRIVATE ${KAMO_INCLUDES})
+target_link_gbarecomp_runtime_stack(${KAMO_ANDROID_TARGET} kamo_generated gbarecomp_netplay)
+gbarecomp_target_netplay_identity(${KAMO_ANDROID_TARGET} "${CMAKE_CURRENT_SOURCE_DIR}" "${KAMO_GENERATED_DIR}")
+if(NOT ANDROID)
+    gbarecomp_stage_mingw_runtime(${KAMO_ANDROID_TARGET})
+endif()
 # The view probe copies KAMO's compile definitions; give it at least one so the copy is not
 # the "defines-NOTFOUND" placeholder.
-target_compile_definitions(KAMO PRIVATE KAMO_RECOMP=1)
+target_compile_definitions(${KAMO_ANDROID_TARGET} PRIVATE KAMO_RECOMP=1)
 
-# KAMOViewProbe: runs 2-4 linked consoles headless from scripted input, optionally over
-# loopback netplay (see recomp/README.md). Built only on request.
-gbarecomp_target_netplay_view_probe(KAMO src/view_probe_adapter.cpp)
+if(NOT ANDROID)
+    # KAMOViewProbe: runs 2-4 linked consoles headless from scripted input, optionally over
+    # loopback netplay (see recomp/README.md). Built only on request.
+    gbarecomp_target_netplay_view_probe(KAMO src/view_probe_adapter.cpp)
+endif()
 # Added after the probe copies KAMO's sources: the menu belongs to the game only.
-target_sources(KAMO PRIVATE src/kamo_frontend.cpp src/kamo_settings.cpp src/kamo_update.cpp src/kamo_kirby.cpp
-                            src/kamo_game_menu.cpp src/kamo_gpu.cpp src/kamo_widescreen.cpp)
-# gbarecomp-hqx.dll and its complete source (third-party/hqx) next to KAMO.exe. The menu offers
-# HQ2x-HQ4x when the library is there, under the file name the runtime loads.
-gbarecomp_stage_hq2x(KAMO)
-target_compile_definitions(KAMO PRIVATE "GBARECOMP_HQ2X_MODULE_NAME=\"$<TARGET_FILE_NAME:gbarecomp_hqx>\"")
+target_sources(${KAMO_ANDROID_TARGET} PRIVATE src/kamo_frontend.cpp src/kamo_language.cpp src/kamo_settings.cpp src/kamo_update.cpp
+                            src/kamo_kirby.cpp src/kamo_game_menu.cpp src/kamo_gpu.cpp src/kamo_widescreen.cpp)
+# HQ2x-HQ4x on desktop is the separate DLL. Android uses GBARecomp's bundled target until
+# mobile HQ library packaging is separately verified.
+if(NOT ANDROID)
+    gbarecomp_stage_hq2x(KAMO)
+    target_compile_definitions(KAMO PRIVATE "GBARECOMP_HQ2X_MODULE_NAME=\"$<TARGET_FILE_NAME:gbarecomp_hqx>\"")
+endif()
 if(WIN32)
     # Icon and version information (KAMO_VERSION comes from project()).
     configure_file(package/kamo.rc.in "${CMAKE_CURRENT_BINARY_DIR}/kamo.rc" @ONLY)
-    target_sources(KAMO PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/kamo.rc")
+    target_sources(${KAMO_ANDROID_TARGET} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/kamo.rc")
 endif()
 
 # recomp-ui provides Dear ImGui, the lobby backend (rooms on the lobby server, Discord sign-in)
@@ -154,12 +168,14 @@ if(NOT WIN32)
     # without them.
     set(CMAKE_DISABLE_FIND_PACKAGE_Freetype TRUE)
 endif()
-recomp_target_launcher_ui(KAMO CONSOLE gba)
-# The runtime's in-game menu also lives in recomp-ui, so the probe needs it too.
-recomp_target_launcher_ui(KAMOViewProbe CONSOLE gba)
+recomp_target_launcher_ui(${KAMO_ANDROID_TARGET} CONSOLE gba)
+if(NOT ANDROID)
+    # The runtime's in-game menu also lives in recomp-ui, so the probe needs it too.
+    recomp_target_launcher_ui(KAMOViewProbe CONSOLE gba)
+endif()
 # The lobby backend (gbarecomp_target_netplay_launcher() would also add an engine self-test that
 # links the game executable, which CMake refuses).
-recomp_target_launcher_netplay(KAMO)
+recomp_target_launcher_netplay(${KAMO_ANDROID_TARGET})
 # recomp-ui builds its 2-4 seat LAN room when recomp_net/lan_room.h exists (recomp-net-0002), and
 # the menu then asks for those seats (gbarecomp-0008). Both check with __has_include, which records
 # no dependency on a missing header: rebuild both when it appears, or an older build tree keeps a
@@ -173,7 +189,11 @@ endif()
 # recomp-ui requests C++17 for its targets and its sources rely on it (u8string returning
 # std::string); GBARecomp's runtime headers need C++20. Keep the game at C++20 and build
 # only recomp-ui's own C++ sources as C++17.
-foreach(kamo_target KAMO KAMOViewProbe)
+set(KAMO_SOURCE_TARGETS ${KAMO_ANDROID_TARGET})
+if(NOT ANDROID)
+    list(APPEND KAMO_SOURCE_TARGETS KAMOViewProbe)
+endif()
+foreach(kamo_target IN LISTS KAMO_SOURCE_TARGETS)
     set_target_properties(${kamo_target} PROPERTIES CXX_STANDARD 20)
     get_target_property(kamo_sources ${kamo_target} SOURCES)
     foreach(kamo_source IN LISTS kamo_sources)
@@ -184,7 +204,8 @@ foreach(kamo_target KAMO KAMOViewProbe)
     endforeach()
 endforeach()
 
-# The menu's logo, pixel art and window icon, next to the executable.
+# The menu's logo, pixel art and window icon, next to the desktop executable.
+if(NOT ANDROID)
 add_custom_command(TARGET KAMO POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:KAMO>/assets/kamo"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${KAMO_ROOT}/assets/logo/kamo-logo.png"
@@ -193,3 +214,4 @@ add_custom_command(TARGET KAMO POST_BUILD
             "$<TARGET_FILE_DIR:KAMO>/assets/kamo/icon.png"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${KAMO_ROOT}/assets/menu"
             "$<TARGET_FILE_DIR:KAMO>/assets/kamo/menu")
+endif()

@@ -66,25 +66,40 @@ namespace kamo {
 namespace {
 
 // ---- language ----------------------------------------------------------------------------
-bool g_spanish = false;
-const char* T(const char* es, const char* en) { return g_spanish ? es : en; }
+Language g_language = Language::English;
+const char* T(const char* es, const char* en) {
+    if (g_language == Language::Spanish) return es;
+    if (g_language == Language::Italian)
+        if (const char* it = italian_text(en)) return it;
+    return en;
+}
 
 void detect_language() {
 #if defined(_WIN32)
-    g_spanish = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH;
+    switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+    case LANG_SPANISH: g_language = Language::Spanish; break;
+    case LANG_ITALIAN: g_language = Language::Italian; break;
+    default: g_language = Language::English; break;
+    }
 #else
     // The first of the system's preferred languages (macOS settings, or LANGUAGE / LANG).
+    g_language = Language::English;
     if (SDL_Locale* locales = SDL_GetPreferredLocales()) {
-        g_spanish = locales[0].language && std::strcmp(locales[0].language, "es") == 0;
+        if (locales[0].language && std::strcmp(locales[0].language, "es") == 0)
+            g_language = Language::Spanish;
+        else if (locales[0].language && std::strcmp(locales[0].language, "it") == 0)
+            g_language = Language::Italian;
         SDL_free(locales);
     }
 #endif
+    const char* lang = g_language == Language::Spanish ? "es"
+                     : g_language == Language::Italian ? "it" : "en";
     // The online match draws its banners ("Waiting for player 2") in the runtime: tell it. The
     // C runtime's environment, which std::getenv reads (SDL_setenv does not reach it on Windows).
 #if defined(_WIN32)
-    _putenv_s("KAMO_LANG", g_spanish ? "es" : "en");
+    _putenv_s("KAMO_LANG", lang);
 #else
-    setenv("KAMO_LANG", g_spanish ? "es" : "en", 1);
+    setenv("KAMO_LANG", lang, 1);
 #endif
 }
 
@@ -1236,7 +1251,7 @@ std::string lobby_error(Front& f) {
     const std::string code = e;  // the clear below empties e
     online_log("lobby error: %s", e);
     note(f, explain_lobby_error(e) + "\n" + T("(código: ", "(code: ") + e +
-                T(" · detalles en " KAMO_ONLINE_LOG ")", " · details in " KAMO_ONLINE_LOG ")"), true);
+                T(" · detalles en ", " · details in ") + KAMO_ONLINE_LOG + ")", true);
     if (f.np->clear_last_error) f.np->clear_last_error(f.np->ctx);
     return code;
 }
@@ -2063,7 +2078,7 @@ void screen_room(Front& f) {
             } catch (const std::exception& e) {
                 online_log("launch refused by KAMO: %s", e.what());
                 note(f, std::string(T("No se pudo empezar la partida: ", "The match could not start: ")) + e.what() +
-                            T(" (detalles en " KAMO_ONLINE_LOG ")", " (details in " KAMO_ONLINE_LOG ")"), true);
+                            T(" (detalles en ", " (details in ") + KAMO_ONLINE_LOG + ")", true);
                 if (lan_room) {  // the room keeps handing out the same launch: leave it, keep the note
                     leave_room(f);
                     f.screen = Screen::Online;
@@ -2647,9 +2662,9 @@ void note_online_copy(Front& f) {
 
 }  // namespace
 
-bool use_spanish() {
+Language use_language() {
     detect_language();
-    return g_spanish;
+    return g_language;
 }
 
 bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options,
@@ -2667,7 +2682,11 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
     // Without it an HQ filter plays as Smooth, its own final scaling; an unknown filter is Sharp
     // pixels. Not saved unless Options changes something.
     std::error_code ec;
+#if defined(__ANDROID__)
+    f.hqx = false;
+#else
     f.hqx = std::filesystem::exists(dir / GBARECOMP_HQ2X_MODULE_NAME, ec);
+#endif
     const ImageFilter& saved_filter = image_filter(f.settings.filter);
     f.settings.filter = saved_filter.hqx && !f.hqx ? "smooth" : saved_filter.id;
     load_keys(dir, f.keys);

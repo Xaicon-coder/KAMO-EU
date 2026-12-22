@@ -45,5 +45,17 @@ recomp_coverage_*.json
 recomp_master_misses_*.toml.frag
 /dist/
 
+# Android build outputs and signing material
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/.cxx/
+/android/local.properties
+/android/signing.local.properties
+/android/*.jks
+/android/*.keystore
+/android/*.apk
+/android/*.aab
+
 # Recompiler cache
 /recomp_cache/

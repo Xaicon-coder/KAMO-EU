@@ -177,7 +177,7 @@ android {
     externalNativeBuild {
         cmake {
             path new File(platformRoot, "cpp/CMakeLists.txt")
-            version "3.22.1"
+            version "3.30.3"
         }
     }
 

@@ -228,7 +228,12 @@ void attach_parent_console() {
 
 }  // namespace
 
+#if defined(__ANDROID__)
+extern "C" int SDL_main(int argc, char** argv);
+extern "C" int SDL_main(int argc, char** argv) {
+#else
 int main(int argc, char** argv) {
+#endif
 #if defined(_WIN32)
     attach_parent_console();
 #endif
@@ -243,6 +248,10 @@ int main(int argc, char** argv) {
     if (!self_dir.empty()) options.config_dir = self_dir.c_str();
 #endif
     const auto dir = [&options, argv] {
+#if defined(__ANDROID__)
+        const auto android_dir = std::filesystem::current_path();
+        return android_dir;
+#endif
 #if defined(_WIN32)
         if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data)
             return std::filesystem::absolute(std::filesystem::u8path(data)).lexically_normal();
@@ -253,6 +262,12 @@ int main(int argc, char** argv) {
         return gbarecomp::player_config_directory(options, argv[0]);
     }();
     install_crash_notes(dir);
+
+#if defined(__ANDROID__)
+    const auto android_rom = dir / "roms" / "kirby-amazing-mirror-europe.gba";
+    if (kamo::check_rom(android_rom).empty())
+        kamo::save_rom_path(dir, android_rom);
+#endif
 
     // RecompLauncher owns {install}/recompdata and passes it here. Copy known player data once
     // from the old portable/exe directory, but never overwrite anything already in {data}.

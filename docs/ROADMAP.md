@@ -53,6 +53,9 @@ runtime used up to 0.1.x was retired in 0.2.x.
   (volume 0 mutes)
 - [x] Every menu works with a gamepad or the keyboard (B / Esc goes back), and stays centred on a
   big or full-screen window (0.5.0)
+- [x] KAMO's menu, the in-game menu, the online banners and the Windows installer are available in
+  English, Spanish and Italian, following the system language; `KAMO_LANG` overrides the banner
+  language when set
 - [ ] Keyboard A = Z, B = X by default; the left stick moves; keyboard and gamepad buttons change
   from the game menu (F1 > Keyboard / Gamepad) and apply at once (0.6.3, to be checked)
 - [ ] Full gamepad support in KAMO's menu (Recomp reports): gamepad buttons change from
