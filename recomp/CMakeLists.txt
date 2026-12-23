@@ -215,3 +215,10 @@ add_custom_command(TARGET KAMO POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${KAMO_ROOT}/assets/menu"
             "$<TARGET_FILE_DIR:KAMO>/assets/kamo/menu")
 endif()
+# Last, when the other DLLs are in place: the ones they need themselves, SDL3.dll above all.
+if(WIN32 AND MINGW AND NOT GBARECOMP_STATIC_RELEASE)
+    add_custom_command(TARGET KAMO POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" "-DDEST=$<TARGET_FILE_DIR:KAMO>" "-DBIN=${GBARECOMP_MINGW_RUNTIME_BIN}"
+                "-DOBJDUMP=${CMAKE_OBJDUMP}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/stage_windows_dlls.cmake"
+        VERBATIM)
+endif()

@@ -16,13 +16,17 @@ New-Item -ItemType Directory -Force "$pkg\assets\fonts", "$pkg\assets\kamo", "$p
 
 $build = Join-Path $root $BuildDir
 Copy-Item "$build\KAMO.exe" $pkg
-# The build puts these next to KAMO.exe. The first two are always needed; the compiler's own
-# libraries are missing from a build that links them in.
-foreach ($runtimeDll in "gbarecomp-hqx.dll", "SDL2.dll", "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll") {
-    $source = Join-Path $build $runtimeDll
-    if (Test-Path $source) { Copy-Item $source $pkg }
-    elseif ($runtimeDll -in "gbarecomp-hqx.dll", "SDL2.dll") { throw "$runtimeDll is missing from $build" }
-    else { Write-Warning "$runtimeDll is not in ${build}: fine only if KAMO.exe does not need it" }
+# The build lists the DLLs KAMO.exe needs (recomp/cmake/stage_windows_dlls.cmake). Each one shipped
+# needs its license in THIRD_PARTY_NOTICES.md: add it there before adding a DLL here.
+$known = "gbarecomp-hqx.dll", "SDL2.dll", "SDL3.dll", "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll"
+if (-not (Test-Path "$build\kamo-dlls.txt")) { throw "kamo-dlls.txt is missing from ${build}: build KAMO again with tools/kamo_build.ps1" }
+$dlls = @(Get-Content "$build\kamo-dlls.txt" | Where-Object { $_ })
+foreach ($needed in "gbarecomp-hqx.dll", "SDL2.dll") {
+    if ($dlls -notcontains $needed) { throw "$needed is missing from $build" }
+}
+foreach ($dll in $dlls) {
+    if ($known -notcontains $dll) { throw "KAMO.exe needs $dll, which has no entry in THIRD_PARTY_NOTICES.md yet" }
+    Copy-Item (Join-Path $build $dll) $pkg
 }
 # The HQ2x-HQ4x filters' library (LGPL-2.1-or-later) ships with its complete source: the folder
 # gbarecomp-hqx.dll is built from, with its build file, authors and license.

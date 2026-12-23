@@ -5,6 +5,8 @@ version, and `--continue-online` only resumes matches saved with this one: finis
 
 ## Fixed
 
+- Windows: KAMO starts on PCs without SDL3. The 1.0.0 download lacked `SDL3.dll` and stopped with
+  "Failed loading SDL3 library".
 - RecompLauncher: the game uses the keys and gamepad buttons chosen in the menu, and the menu finds
   its art, fonts and HQ2x-HQ4x filters.
 - Private rooms: the password window stays with its room when the room list refreshes.

@@ -29,6 +29,8 @@ $env:SDL_VIDEODRIVER = "dummy"
 $results = [ordered]@{}
 function Want($name) { $Only.Count -eq 0 -or $Only -contains $name }
 function Report($name, $ok, $detail) {
+    # Windows' own codes for a program that could not load: 0xC0000135 and 0xC0000142.
+    if ($detail -match '-1073741(515|502)') { $detail = "a DLL is missing or does not load; $detail" }
     $results[$name] = $ok
     "{0,-13} {1}  {2}" -f $name, ($(if ($ok) { "PASS" } else { "FAIL" })), $detail
 }
@@ -56,7 +58,7 @@ if (Want "boot") {
     # KAMO.exe is a window application: PowerShell does not wait for it on its own.
     $p = Start-Process $exe -ArgumentList "--rom", "`"$rom`"", "--frames", "900", "--no-window" -Wait -PassThru `
         -NoNewWindow -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
-    Get-Content "$log.out", "$log.err" | Set-Content $log
+    Set-Content $log -Value @(Get-Content "$log.out", "$log.err")
     $ok = $p.ExitCode -eq 0 -and (Select-String $log -Pattern "cpu_backend=static-recompiled" -Quiet)
     Report "boot" $ok "exit=$($p.ExitCode) $(First-Problem $log)"
 }

@@ -1,0 +1,63 @@
+# Copies the MinGW DLLs that KAMO.exe needs at run time next to it, and lists every DLL of the build
+# in kamo-dlls.txt for tools/kamo_package.ps1. Run after linking (recomp/CMakeLists.txt):
+#   cmake -DDEST=<folder of KAMO.exe> -DBIN=<MinGW bin folder> -DOBJDUMP=<objdump> -P <this file>
+# MSYS2's SDL2.dll is sdl2-compat, which opens SDL3.dll itself when it loads: that is not an import,
+# and without SDL3.dll KAMO.exe stops with 0xC0000142 before main().
+cmake_minimum_required(VERSION 3.20)
+foreach(needed IN ITEMS DEST BIN OBJDUMP)
+    if(NOT ${needed})
+        message(FATAL_ERROR "stage_windows_dlls.cmake needs -D${needed}=...")
+    endif()
+endforeach()
+if(DEFINED ENV{SystemRoot})
+    file(TO_CMAKE_PATH "$ENV{SystemRoot}/System32" system_dir)
+endif()
+
+set(queue KAMO.exe gbarecomp-hqx.dll)
+set(seen "")
+set(dlls "")
+while(queue)
+    list(POP_FRONT queue name)
+    string(TOLOWER "${name}" key)
+    if(key IN_LIST seen)
+        continue()
+    endif()
+    list(APPEND seen "${key}")
+    # Windows' own DLLs, even when MSYS2 has a replacement (Mesa's opengl32.dll).
+    if(system_dir AND EXISTS "${system_dir}/${name}")
+        continue()
+    endif()
+    set(file "${DEST}/${name}")
+    if(EXISTS "${BIN}/${name}")
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${BIN}/${name}" "${file}"
+            COMMAND_ERROR_IS_FATAL ANY)
+    elseif(NOT EXISTS "${file}")
+        continue()   # not a MinGW library: part of Windows
+    endif()
+    if(key MATCHES "\\.dll$")
+        list(APPEND dlls "${name}")
+    endif()
+    execute_process(COMMAND "${OBJDUMP}" -p "${file}" OUTPUT_VARIABLE headers ERROR_QUIET
+        COMMAND_ERROR_IS_FATAL ANY)
+    string(REGEX MATCHALL "DLL Name: [^\r\n]+" imports "${headers}")
+    foreach(import IN LISTS imports)
+        string(REPLACE "DLL Name: " "" import "${import}")
+        string(STRIP "${import}" import)
+        list(APPEND queue "${import}")
+    endforeach()
+    if(key STREQUAL "sdl2.dll")
+        file(STRINGS "${file}" opens_sdl3 REGEX "SDL3\\.dll" LIMIT_COUNT 1)
+        if(opens_sdl3)
+            if(NOT EXISTS "${BIN}/SDL3.dll" AND NOT EXISTS "${DEST}/SDL3.dll")
+                message(FATAL_ERROR "SDL2.dll opens SDL3.dll at run time and ${BIN} has none "
+                    "(pacman -S mingw-w64-x86_64-sdl3)")
+            endif()
+            list(APPEND queue SDL3.dll)
+        endif()
+    endif()
+endwhile()
+list(SORT dlls)
+list(JOIN dlls "\n" lines)
+file(WRITE "${DEST}/kamo-dlls.txt" "${lines}\n")
+list(JOIN dlls ", " names)
+message(STATUS "KAMO: DLLs next to KAMO.exe: ${names}")
