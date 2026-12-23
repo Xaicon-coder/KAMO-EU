@@ -1,7 +1,7 @@
 # KAMO-EU 1.0.1
 
-Bug fixes. Saves, settings and online matches saved with 1.0.0 are kept. Everyone in an online room
-needs the same version.
+Bug fixes. Your save and settings from 1.0.0 are kept. Everyone in an online room needs the same
+version, and `--continue-online` only resumes matches saved with this one: finish older ones in 1.0.0.
 
 ## Fixed
 
