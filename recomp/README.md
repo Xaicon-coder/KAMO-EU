@@ -1,7 +1,7 @@
 # KAMO on GBARecomp
 
 This folder builds KAMO as a static recompilation on the
-[GBARecomp](https://github.com/mstan/gbarecomp) runtime (submodule in `external/gbarecomp`).
+[GBARecomp](https://github.com/mstan/gbarecomp) runtime (vendored in `external/gbarecomp`).
 The game's machine code is translated to C++ from your own ROM; the result runs natively,
 with no CPU interpreter.
 
@@ -71,7 +71,8 @@ ROM (in `build-stub/`; that build cannot play).
 Start `KAMO.exe` (`./KAMO` on Linux and macOS) with no arguments to open KAMO's menu
 (`recomp/src/kamo_frontend.cpp`): the first time it asks for the ROM, then offers Play alone,
 Play online and Options. Settings are kept next to the executable in `kamo.ini`, `rom.cfg` and
-`keybinds.ini`.
+`keybinds.ini`, or in the folder RecompLauncher passes in `RECOMPLAUNCHER_DATA`. `KAMO_LANG=en`,
+`es` or `it` overrides the system language.
 `--rom <kirby.gba>` (or `--no-menu`) boots straight into the game. `--stretch 1` stretches the
 picture over the whole window or screen, alone and online (patch
 `gbarecomp-0006-stretch-to-fill.patch`). The menu passes it when **Stretch to fill the screen**
@@ -86,7 +87,7 @@ HQ2x-HQ4x (`gbarecomp-hqx.dll`, next to the executable). Options > Display and s
 Everyone needs the same KAMO version and the same ROM; rooms of another version are shown but
 cannot be joined. The host's input delay is chosen from the slowest ping, or set in Options.
 After a saved match, **Options > Online** can copy each player's own console save to their
-single-player save (off by default; command-line netplay never writes the `.sav`).
+single-player save (on by default; command-line netplay never writes the `.sav`).
 
 **LAN / Direct IP** rooms (the button at the bottom right of Play online) need no server or
 sign-in. The host's UDP port (7777 or the next free one) carries the room and the match; PCs on
@@ -108,8 +109,8 @@ KAMO.exe --rom <rom> --netplay-players 4 --netplay-seat 1 --netplay-session 123 
 
 Closing the game window asks every player to save the match together; the shared archive
 goes to `netplay/session-<ID>.paired` (`--netplay-checkpoint` overrides it). To continue,
-every player ticks **Continue the last saved match** in the room, or starts KAMO with
-`--continue-online` (the newest archive) or `--netplay-resume <file>` with a new session number.
+every player starts KAMO with `--continue-online` (the newest archive) or `--netplay-resume <file>`,
+and a new session number. Rooms continue through the host's single-player save instead.
 
 Three or four players use delay-sync by default, two players rollback. `--netplay-delay 2..20`
 sets the input delay (default 6). Every player needs a build from the same sources and the
@@ -146,11 +147,12 @@ linked play needs that coverage.
 portable zip, the installer `KAMO-EU-Setup-<version>.exe` (Inno Setup 6, `recomp/package/kamo-setup.iss`)
 and `SHA256SUMS.txt`. The package carries `gbarecomp-hqx.dll` with its complete LGPL source in
 `third-party/hqx`. The version comes from `project()` in `recomp/CMakeLists.txt`. Publish the
-installer with every release: installed copies update themselves from the latest GitHub release
+installer and the zip with every release: copies of KAMO update themselves from the latest GitHub release
 (`recomp/src/kamo_update.cpp`). Never include a ROM, BIOS, save or anything from `generated/`.
 
 On Linux and macOS, `tools/kamo_package.sh --build-dir build-recomp` writes the `KAMO` folder,
-`KAMO-EU-<version>-<Linux|macOS>-<arch>.tar.gz` and `SHA256SUMS-<OS>-<arch>.txt` to `dist/`.
+`KAMO-EU-<version>-<Linux|macOS>-<arch>.tar.gz` and `SHA256SUMS-<OS>-<arch>.txt` to `dist/`,
+with the HQ2x-HQ4x library and its source as on Windows.
 Linux packages use the system's SDL2 and need the build machine's glibc or newer, so build them
 on the oldest distribution to support. macOS packages carry the Homebrew SDL libraries next to
 `KAMO`, in a plain folder rather than an `.app` (KAMO keeps its assets and settings next to the

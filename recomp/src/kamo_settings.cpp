@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -23,6 +24,13 @@ std::string trim(std::string s) {
     return s.substr(first, s.find_last_not_of(" \t\r\n") - first + 1);
 }
 
+// At most `max` bytes of a UTF-8 text, never half a character.
+std::string clip(const std::string& s, std::size_t max) {
+    if (s.size() <= max) return s;
+    while (max > 0 && (static_cast<unsigned char>(s[max]) & 0xC0) == 0x80) --max;
+    return s.substr(0, max);
+}
+
 int to_int(const std::string& s, int fallback) {
     try { return std::stoi(s); } catch (...) { return fallback; }
 }
@@ -40,6 +48,27 @@ bool store_bytes(const std::filesystem::path& path, const std::vector<std::uint8
     return recomp_atomic_file_store(utf8(path).c_str(), bytes.data(), bytes.size()) != 0;
 }
 
+// The same for a settings file: KAMO closing, or a full disk, halfway through leaves the old one.
+void store_text(const std::filesystem::path& path, const std::string& text) {
+    std::string out;
+#if defined(_WIN32)
+    for (const char c : text) {  // the line ends Windows' own text files have
+        if (c == '\n') out += '\r';
+        out += c;
+    }
+#else
+    out = text;
+#endif
+    if (!recomp_atomic_file_store(utf8(path).c_str(), out.data(), out.size()))
+        std::fprintf(stderr, "KAMO: cannot write %s\n", utf8(path).c_str());
+}
+
+void store_lines(const std::filesystem::path& path, const std::vector<std::string>& lines) {
+    std::string text;
+    for (const auto& line : lines) text += line + "\n";
+    store_text(path, text);
+}
+
 }  // namespace
 
 Settings load_settings(const std::filesystem::path& dir) {
@@ -50,8 +79,8 @@ Settings load_settings(const std::filesystem::path& dir) {
         const auto eq = line.find('=');
         if (eq == std::string::npos) continue;
         const auto key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
-        if (key == "name") s.name = value.substr(0, 24);
-        else if (key == "scale") s.scale = std::clamp(to_int(value, 3), 1, 8);
+        if (key == "name") s.name = clip(value, 24);
+        else if (key == "scale") s.scale = std::clamp(to_int(value, 3), 1, 6);
         else if (key == "fullscreen") s.fullscreen = std::clamp(to_int(value, 0), 0, 2);
         else if (key == "show_fps") s.show_fps = value == "1";
         else if (key == "enhanced_audio") s.enhanced_audio = value == "1";
@@ -76,7 +105,7 @@ Settings load_settings(const std::filesystem::path& dir) {
 }
 
 void save_settings(const std::filesystem::path& dir, const Settings& s) {
-    std::ofstream out(dir / "kamo.ini", std::ios::trunc);
+    std::ostringstream out;
     out << "[kamo]\n"
         << "name = " << s.name << "\n"
         << "scale = " << s.scale << "\n"
@@ -97,6 +126,7 @@ void save_settings(const std::filesystem::path& dir, const Settings& s) {
         << "online_to_single_save = " << (s.copy_online_progress ? 1 : 0) << "\n"
         << "lan = " << (s.lan ? 1 : 0) << "\n"
         << "lan_host = " << s.lan_host << "\n";
+    store_text(dir / "kamo.ini", out.str());
 }
 
 std::filesystem::path load_rom_path(const std::filesystem::path& dir) {
@@ -109,8 +139,7 @@ std::filesystem::path load_rom_path(const std::filesystem::path& dir) {
 }
 
 void save_rom_path(const std::filesystem::path& dir, const std::filesystem::path& rom) {
-    std::ofstream out(dir / "rom.cfg", std::ios::trunc);
-    out << utf8(rom) << "\n";
+    store_text(dir / "rom.cfg", utf8(rom) + "\n");
 }
 
 std::string check_rom(const std::filesystem::path& rom) {
@@ -184,8 +213,7 @@ void save_keys(const std::filesystem::path& dir, const KeyBinding (&keys)[kButto
     for (int k = 0; k < kButtonCount; ++k)
         if (!written[k]) missing.push_back(std::string(keys[k].id) + " = " + keys[k].key);
     lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(player1_end), missing.begin(), missing.end());
-    std::ofstream out(dir / "keybinds.ini", std::ios::trunc);
-    for (const auto& line : lines) out << line << "\n";
+    store_lines(dir / "keybinds.ini", lines);
 }
 
 std::string load_pad_button(const std::filesystem::path& dir, int b) {
@@ -242,8 +270,7 @@ void save_pad_button(const std::filesystem::path& dir, int b, const std::string&
         if (!has_mapping) { lines.push_back("[mapping]"); mapping_end = lines.size(); }
         lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(mapping_end), column + "= " + source);
     }
-    std::ofstream out(dir / "input.ini", std::ios::trunc);
-    for (const auto& line : lines) out << line << "\n";
+    store_lines(dir / "input.ini", lines);
 }
 
 std::filesystem::path newest_online_save(const std::filesystem::path& dir) {

@@ -324,13 +324,14 @@ void menu_changed(const char* key, int value) {
 
 }  // namespace
 
-void setup_game_menu(gbarecomp::RunOptions& options, const std::filesystem::path& dir) {
+void setup_game_menu(gbarecomp::RunOptions& options, const std::filesystem::path& dir,
+                     const std::filesystem::path& app_dir) {
     g_dir = dir;
     g_language = use_language();
     recomp_runtime_ui_set_translator(translate);
     // KAMO's menu colours over GBARecomp's GBA theme, and the menu's font.
-    launcher_theme_load_game_overrides((dir / "assets" / "kamo" / "menu" / "game-menu-theme.ini").string().c_str());
-    static const std::string font = (dir / "assets" / "fonts" / "LatoLatin-Bold.ttf").string();
+    launcher_theme_load_game_overrides((app_dir / "assets" / "kamo" / "menu" / "game-menu-theme.ini").string().c_str());
+    static const std::string font = (app_dir / "assets" / "fonts" / "LatoLatin-Bold.ttf").string();
     gbarecomp::set_runtime_ui_font(font.c_str());
 
     std::size_t n = 0;

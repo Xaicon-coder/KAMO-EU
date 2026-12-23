@@ -9,7 +9,8 @@
 
 namespace kamo {
 
-// Call before gbarecomp::run_game. `dir` holds kamo.ini and assets/.
-void setup_game_menu(gbarecomp::RunOptions& options, const std::filesystem::path& dir);
+// Call before gbarecomp::run_game. `dir` holds kamo.ini, `app_dir` assets/.
+void setup_game_menu(gbarecomp::RunOptions& options, const std::filesystem::path& dir,
+                     const std::filesystem::path& app_dir);
 
 }  // namespace kamo
