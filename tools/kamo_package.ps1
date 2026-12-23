@@ -18,15 +18,28 @@ $build = Join-Path $root $BuildDir
 Copy-Item "$build\KAMO.exe" $pkg
 # The build lists the DLLs KAMO.exe needs (recomp/cmake/stage_windows_dlls.cmake). Each one shipped
 # needs its license in THIRD_PARTY_NOTICES.md: add it there before adding a DLL here.
-$known = "gbarecomp-hqx.dll", "SDL2.dll", "SDL3.dll", "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll"
+$known = "gbarecomp-hqx.dll", "SDL2.dll", "SDL3.dll", "libgcc_s_seh-1.dll", "libiconv-2.dll", "libstdc++-6.dll", "libwinpthread-1.dll"
 if (-not (Test-Path "$build\kamo-dlls.txt")) { throw "kamo-dlls.txt is missing from ${build}: build KAMO again with tools/kamo_build.ps1" }
 $dlls = @(Get-Content "$build\kamo-dlls.txt" | Where-Object { $_ })
 foreach ($needed in "gbarecomp-hqx.dll", "SDL2.dll") {
     if ($dlls -notcontains $needed) { throw "$needed is missing from $build" }
 }
-foreach ($dll in $dlls) {
-    if ($known -notcontains $dll) { throw "KAMO.exe needs $dll, which has no entry in THIRD_PARTY_NOTICES.md yet" }
-    Copy-Item (Join-Path $build $dll) $pkg
+$unknown = @($dlls | Where-Object { $known -notcontains $_ })
+if ($unknown) { throw "KAMO.exe needs DLLs with no entry in THIRD_PARTY_NOTICES.md yet: $($unknown -join ', ')" }
+foreach ($dll in $dlls) { Copy-Item (Join-Path $build $dll) $pkg }
+# libiconv (LGPL): its license texts, and where to get the source of exactly this version.
+if ($dlls -contains "libiconv-2.dll") {
+    $pacman = "C:\msys64\usr\bin\pacman.exe"
+    $iconv = if (Test-Path $pacman) { & $pacman -Q mingw-w64-x86_64-libiconv }
+    if ("$iconv" -notmatch '^mingw-w64-x86_64-libiconv (\S+)$') { throw "cannot read the version of libiconv from MSYS2's pacman" }
+    $iconvVersion = $Matches[1]
+    Copy-Item tools/licenses/LGPL-3.0.txt "$pkg\licenses\libiconv-LGPL-3.0.txt"
+    Copy-Item tools/licenses/GPL-3.0.txt "$pkg\licenses\libiconv-GPL-3.0.txt"
+    Set-Content "$pkg\licenses\libiconv-SOURCE.txt" @(
+        "libiconv-2.dll is GNU libiconv, unmodified, from the MSYS2 package mingw-w64-x86_64-libiconv $iconvVersion."
+        "SDL3.dll uses it. You may replace it with your own build of the library."
+        "Its source, with MSYS2's build files, is mingw-w64-libiconv-$iconvVersion.src.tar.* in"
+        "https://repo.msys2.org/mingw/sources/ ; the original source is in https://ftp.gnu.org/gnu/libiconv/")
 }
 # The HQ2x-HQ4x filters' library (LGPL-2.1-or-later) ships with its complete source: the folder
 # gbarecomp-hqx.dll is built from, with its build file, authors and license.

@@ -119,6 +119,14 @@ The online lobby connects to the public lobby server `netplay.retcomm.net`, run 
 recomp-net project. It receives the game name, the build version, a fingerprint of the ROM
 (not the ROM itself) and the player name you choose.
 
+## GNU libiconv
+
+Shipped unmodified as `libiconv-2.dll` with the Windows download (MSYS2 MinGW build), because MSYS2's
+`SDL3.dll` uses it. Copyright (C) Free Software Foundation, Inc. The library is under the GNU LGPL,
+version 2.1 or later; KAMO ships it under version 3. The `licenses` folder of the download has the
+license texts and says where to get the source of the exact version. The DLL can be replaced with your
+own build. https://www.gnu.org/software/libiconv/
+
 ## SDL2 and SDL3
 
 Simple DirectMedia Layer, shipped as `SDL2.dll` and `SDL3.dll` with the Windows download (MSYS2 MinGW
