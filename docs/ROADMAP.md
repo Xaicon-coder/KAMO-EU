@@ -11,6 +11,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [x] The complete automated suite passes: boot, link2, link4, subgames, net-delay,
   net-rollback and peers4.
 - [x] Existing player data is migrated safely when started through RecompLauncher.
+- [ ] The Windows download starts on a PC without MSYS2: 1.0.0 lacks `SDL3.dll` and does not; 1.0.1
+  ships it (to be checked with the packaged 1.0.1).
 - [ ] A real 3–4-player match is verified between separate PCs.
 - [ ] A portable release is package-tested together with a standalone start without the launcher.
 - [ ] The final stable release is published as a full GitHub release, not a pre-release.
