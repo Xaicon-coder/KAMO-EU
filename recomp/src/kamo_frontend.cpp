@@ -9,6 +9,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -19,7 +20,15 @@
 #include <vector>
 
 #include <SDL.h>
+// The menu draws with OpenGL 3, or OpenGL ES 2 on Android, as recomp-ui builds Dear ImGui there.
+#if defined(__ANDROID__) && !defined(KAMO_GLES2)
+#define KAMO_GLES2 1
+#endif
+#if defined(KAMO_GLES2)
+#include <SDL_opengles2.h>
+#else
 #include <SDL_opengl.h>
+#endif
 
 #include "imgui.h"
 #include "imgui_internal.h"  // ClearActiveID, ClosePopupToLevel: the gamepad keyboard
@@ -75,6 +84,13 @@ const char* T(const char* es, const char* en) {
 }
 
 void detect_language() {
+    // KAMO_LANG already set (by the player, or by the menu that started this process) wins.
+    if (const char* chosen = std::getenv("KAMO_LANG")) {
+        const std::string lang = chosen;
+        if (lang == "en") { g_language = Language::English; return; }
+        if (lang == "es") { g_language = Language::Spanish; return; }
+        if (lang == "it") { g_language = Language::Italian; return; }
+    }
 #if defined(_WIN32)
     switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
     case LANG_SPANISH: g_language = Language::Spanish; break;
@@ -166,6 +182,9 @@ Texture load_png(const std::filesystem::path& path, bool pixel_art = false) {
     const GLint filter = pixel_art ? GL_NEAREST : GL_LINEAR;
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+    // OpenGL ES 2 samples a texture whose sides are not powers of two only when it is clamped.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, t.w, t.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     stbi_image_free(pixels);
@@ -608,6 +627,12 @@ void draw_message(Front& f) {
 }
 
 void pick_rom(Front& f) {
+#if defined(__ANDROID__)
+    // No file dialog here: the app's first screen imports the ROM.
+    note(f, T("En Android la ROM se elige en la primera pantalla de KAMO.",
+              "On Android the ROM is chosen on KAMO's first screen."));
+    return;
+#endif
     const char* patterns[] = {"*.gba", "*.GBA"};
     const char* picked = tinyfd_openFileDialog(T("Elige tu ROM de Kirby & The Amazing Mirror",
                                                  "Choose your Kirby & The Amazing Mirror ROM"),
@@ -1522,7 +1547,8 @@ void screen_online(Front& f) {
                 if (is_lan_row(row.lobby_id) != f.lan) continue;  // each kind of room in its own list
                 const bool same_version = f.lobby_version == row.game_version;
                 ++shown;
-                ImGui::PushID(i);
+                // By room, not by position: the list refreshes while the password popup is open.
+                ImGui::PushID(row.lobby_id);
                 ImGui::TableNextRow(0, 44);
                 ImGui::TableNextColumn();
                 ImGui::AlignTextToFramePadding();
@@ -2632,6 +2658,33 @@ void screen_options(Front& f) {
     if (back_button(T("Volver", "Back"), 140) || back_pressed()) { f.message.clear(); f.screen = Screen::Menu; }
 }
 
+// A phone's window has far more pixels than the desktop one for a much smaller screen: the menu is
+// laid out about 640 units tall there, as in the desktop window, and drawn that much larger. 1 on a
+// PC, where the window is resized instead.
+float zoom_of(SDL_Window* window) {
+#if defined(KAMO_GLES2)
+    int w = 0, h = 0;
+    SDL_GetWindowSize(window, &w, &h);
+    return std::max(1.0f, float(std::min(w, h)) / 640.0f);
+#else
+    (void)window;
+    return 1.0f;
+#endif
+}
+
+// Taps arrive as mouse events in window pixels: into the menu's units.
+void zoom_event(SDL_Event& e, float zoom) {
+    if (zoom <= 1.0f) return;
+    const auto scaled = [zoom](Sint32 v) { return Sint32(float(v) / zoom); };
+    if (e.type == SDL_MOUSEMOTION) {
+        e.motion.x = scaled(e.motion.x);
+        e.motion.y = scaled(e.motion.y);
+    } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
+        e.button.x = scaled(e.button.x);
+        e.button.y = scaled(e.button.y);
+    }
+}
+
 // Options > Online: how copying the last saved online match to the single-player save went, shown
 // once. The match ran in the process of the menu that started it, and the menu after a game always
 // opens in a new process (main.cpp), so the outcome arrives as one word in netplay/online-save.txt.
@@ -2655,9 +2708,9 @@ void note_online_copy(Front& f) {
                   "Your online progress was not copied: your single-player save is not the one that online match "
                   "continued. It stays in the saved online match."), true);
     else if (outcome == "failed")
-        note(f, T("Tu progreso online no se pudo copiar a tu partida de un jugador (detalles en netplay\\online.log).",
-                  "Your online progress could not be copied to your single-player save (details in "
-                  "netplay\\online.log)."), true);
+        note(f, std::string(T("Tu progreso online no se pudo copiar a tu partida de un jugador",
+                              "Your online progress could not be copied to your single-player save")) +
+                    T(" (detalles en ", " (details in ") + KAMO_ONLINE_LOG + ").", true);
 }
 
 }  // namespace
@@ -2668,7 +2721,7 @@ Language use_language() {
 }
 
 bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options,
-                  const std::filesystem::path& dir) {
+                  const std::filesystem::path& dir, const std::filesystem::path& app_dir) {
     detect_language();
     Front f;
     f.dir = dir;
@@ -2685,7 +2738,7 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
 #if defined(__ANDROID__)
     f.hqx = false;
 #else
-    f.hqx = std::filesystem::exists(dir / GBARECOMP_HQ2X_MODULE_NAME, ec);
+    f.hqx = std::filesystem::exists(app_dir / GBARECOMP_HQ2X_MODULE_NAME, ec);
 #endif
     const ImageFilter& saved_filter = image_filter(f.settings.filter);
     f.settings.filter = saved_filter.hqx && !f.hqx ? "smooth" : saved_filter.id;
@@ -2701,7 +2754,7 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
     // Windows copies update themselves; on macOS and Linux the update bar never shows.
 #if defined(_WIN32)
     const char* launcher = SDL_getenv("RECOMPLAUNCHER");
-    if (!(launcher && launcher[0] == '1')) f.updater.start(std::filesystem::exists(dir / "unins000.exe"));
+    if (!(launcher && launcher[0] == '1')) f.updater.start(std::filesystem::exists(app_dir / "unins000.exe"));
 #endif
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER) != 0) {
@@ -2716,6 +2769,11 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
     const char* glsl_version = "#version 150";
+#elif defined(KAMO_GLES2)
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    const char* glsl_version = "#version 100";
 #else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -2733,19 +2791,21 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
     SDL_GL_MakeCurrent(window, gl);
     SDL_GL_SetSwapInterval(1);
     SDL_SetWindowMinimumSize(window, 820, 600);
-    set_window_icon(window, dir / "assets" / "kamo" / "icon.png");
+    set_window_icon(window, app_dir / "assets" / "kamo" / "icon.png");
 
     IMGUI_CHECKVERSION();
     ImGuiContext* context = ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
-    const auto font = (dir / "assets" / "fonts" / "LatoLatin-Bold.ttf").string();
-    const auto regular = (dir / "assets" / "fonts" / "LatoLatin-Regular.ttf").string();
+    const auto font = (app_dir / "assets" / "fonts" / "LatoLatin-Bold.ttf").string();
+    const auto regular = (app_dir / "assets" / "fonts" / "LatoLatin-Regular.ttf").string();
     if (std::filesystem::exists(font) && std::filesystem::exists(regular)) {
-        io.Fonts->AddFontFromFileTTF(regular.c_str(), 21.0f);
-        g_big_font = io.Fonts->AddFontFromFileTTF(font.c_str(), 26.0f);
-        g_title_font = io.Fonts->AddFontFromFileTTF(font.c_str(), 38.0f);
+        ImFontConfig sharp;
+        sharp.RasterizerDensity = zoom_of(window);
+        io.Fonts->AddFontFromFileTTF(regular.c_str(), 21.0f, &sharp);
+        g_big_font = io.Fonts->AddFontFromFileTTF(font.c_str(), 26.0f, &sharp);
+        g_title_font = io.Fonts->AddFontFromFileTTF(font.c_str(), 38.0f, &sharp);
     } else {
         io.Fonts->AddFontDefault();
         g_big_font = g_title_font = io.Fonts->Fonts[0];
@@ -2756,9 +2816,9 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
     // may be a wheel, a virtual pad or one switched off on the sofa).
     ImGui_ImplSDL2_SetGamepadMode(ImGui_ImplSDL2_GamepadMode_AutoAll);
     ImGui_ImplOpenGL3_Init(glsl_version);
-    f.logo = load_png(dir / "assets" / "kamo" / "logo.png");
+    f.logo = load_png(app_dir / "assets" / "kamo" / "logo.png");
     {
-        const auto art = dir / "assets" / "kamo" / "menu";
+        const auto art = app_dir / "assets" / "kamo" / "menu";
         f.art.hero = load_png(art / "hero.png", true);
         f.art.scene = load_png(art / "scene.png", true);
         f.art.wing_left = load_png(art / "wing-left.png", true);
@@ -2782,6 +2842,7 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
                 continue;
             }
             if (f.capture_pad >= 0 && capture_pad_button(f, e)) continue;
+            zoom_event(e, zoom_of(window));
             ImGui_ImplSDL2_ProcessEvent(&e);
             const bool pad = e.type == SDL_CONTROLLERBUTTONDOWN ||
                              (e.type == SDL_CONTROLLERAXISMOTION && std::abs(e.caxis.value) > 16000);
@@ -2806,6 +2867,10 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
                      ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplSDL2_NewFrame();
+        if (const float zoom = zoom_of(window); zoom > 1.0f) {
+            io.DisplaySize = ImVec2(io.DisplaySize.x / zoom, io.DisplaySize.y / zoom);
+            io.DisplayFramebufferScale = ImVec2(io.DisplayFramebufferScale.x * zoom, io.DisplayFramebufferScale.y * zoom);
+        }
         ImGui::NewFrame();
         drop_lost_pad_keyboard();
         ImGui::SetNextWindowPos(ImVec2(0, 0));

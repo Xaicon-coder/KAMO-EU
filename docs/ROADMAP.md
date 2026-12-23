@@ -54,8 +54,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [x] Every menu works with a gamepad or the keyboard (B / Esc goes back), and stays centred on a
   big or full-screen window (0.5.0)
 - [x] KAMO's menu, the in-game menu, the online banners and the Windows installer are available in
-  English, Spanish and Italian, following the system language; `KAMO_LANG` overrides the banner
-  language when set
+  English, Spanish and Italian, following the system language; `KAMO_LANG` (`en`, `es`,
+  `it`) overrides it everywhere but in the installer
 - [ ] Keyboard A = Z, B = X by default; the left stick moves; keyboard and gamepad buttons change
   from the game menu (F1 > Keyboard / Gamepad) and apply at once (0.6.3, to be checked)
 - [ ] Full gamepad support in KAMO's menu (Recomp reports): gamepad buttons change from
@@ -125,6 +125,11 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [ ] Automatic Windows release from a version tag (`.github/workflows/release.yml`, on a
   self-hosted runner that has the ROM; written, not yet run)
 - [x] RecompLauncher support (`recomplauncher.json` in the zip)
+- [ ] RecompLauncher fixes, to be checked with the launcher itself: the menu finds its art, fonts and
+  HQ filters next to KAMO.exe, and the game uses the keys and gamepad buttons kept in the data folder
+- [ ] Android: the app starts in its own files folder with the menu's assets and an OpenGL ES 2 menu
+  sized for a phone (written; the published 1.0.0 APK lacks all of it; to be built and played on a
+  device). HQ2x-HQ4x are not offered there yet
 - [ ] macOS and Linux builds (the code, `tools/kamo_*.sh` and the build steps are in; not yet
   built or played on either system)
 - [ ] Updates on macOS and Linux (they do not check yet; new versions come from Releases)

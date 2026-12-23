@@ -186,8 +186,8 @@ own ROM locally; nothing generated from it is committed.
 | Path | Contents |
 |---|---|
 | `recomp/` | The game host and KAMO's menu, the game configuration (`game.toml`), KAMO's patches to GBARecomp, its recomp-net and recomp-ui, installer and package files |
-| `external/gbarecomp` | GBARecomp: recompiler and runtime (submodule) |
-| `external/recomp-ui` | recomp-ui: online lobby backend, in-game menu, Dear ImGui (submodule) |
+| `external/gbarecomp` | GBARecomp: recompiler and runtime (vendored, with KAMO's patches) |
+| `external/recomp-ui` | recomp-ui: online lobby backend, in-game menu, Dear ImGui (vendored) |
 | `tools/` | Build script with a RAM watchdog, the test suite and the packaging script (`.ps1` for Windows, `.sh` for Linux and macOS) |
 | `docs/` | Multiplayer design and roadmap |
 

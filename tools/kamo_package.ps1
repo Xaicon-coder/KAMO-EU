@@ -1,7 +1,7 @@
 # Packages a standalone release build of KAMO for players: the KAMO folder, the portable zip, the installer
 # (Inno Setup 6) and SHA256SUMS.txt, all in -OutDir. No ROM, BIOS or save is ever included.
 param(
-    [string]$BuildDir = "build-release-recomp",
+    [string]$BuildDir = "build-recomp",
     [string]$OutDir = "dist"
 )
 $ErrorActionPreference = "Stop"
@@ -16,9 +16,13 @@ New-Item -ItemType Directory -Force "$pkg\assets\fonts", "$pkg\assets\kamo", "$p
 
 $build = Join-Path $root $BuildDir
 Copy-Item "$build\KAMO.exe" $pkg
+# The build puts these next to KAMO.exe. The first two are always needed; the compiler's own
+# libraries are missing from a build that links them in.
 foreach ($runtimeDll in "gbarecomp-hqx.dll", "SDL2.dll", "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll") {
     $source = Join-Path $build $runtimeDll
     if (Test-Path $source) { Copy-Item $source $pkg }
+    elseif ($runtimeDll -in "gbarecomp-hqx.dll", "SDL2.dll") { throw "$runtimeDll is missing from $build" }
+    else { Write-Warning "$runtimeDll is not in ${build}: fine only if KAMO.exe does not need it" }
 }
 # The HQ2x-HQ4x filters' library (LGPL-2.1-or-later) ships with its complete source: the folder
 # gbarecomp-hqx.dll is built from, with its build file, authors and license.
@@ -55,7 +59,18 @@ if ($bad) { throw "game or player files in the package: $($bad.FullName -join ',
 $zip = Join-Path $out "KAMO-EU-$version-Windows-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 # Files at the top of the zip: RecompLauncher reads recomplauncher.json next to KAMO.exe there.
-Compress-Archive -Path "$pkg\*" -DestinationPath $zip -CompressionLevel Optimal
+# Not Compress-Archive: in Windows PowerShell 5.1 it writes "assets\kamo\...", and unzippers that
+# follow the zip format then create files with a backslash in their name instead of folders.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    $top = (Get-Item $pkg).FullName
+    foreach ($file in Get-ChildItem $top -Recurse -File) {
+        $entry = $file.FullName.Substring($top.Length + 1).Replace("\", "/")
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $archive, $file.FullName, $entry, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
+} finally { $archive.Dispose() }
 
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path $_ } | Select-Object -First 1

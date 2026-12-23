@@ -101,6 +101,7 @@ add_lib() {  # source file, name
 }
 bundle_macos_libraries() {
     sources=("$build/KAMO"); copies=("$pkg/KAMO")
+    add_lib "$build/$hqx" "$hqx"
     i=0
     while [ "$i" -lt "${#sources[@]}" ]; do
         src=${sources[$i]}
@@ -149,6 +150,17 @@ pkg="$out/KAMO"
 rm -rf "$pkg"
 mkdir -p "$pkg/assets/fonts" "$pkg/assets/kamo" "$pkg/licenses" || die 1 "cannot create $pkg"
 copy "$build/KAMO" "$pkg/KAMO"
+# The HQ2x-HQ4x filters' library (LGPL-2.1-or-later), which KAMO opens at run time, ships with its
+# complete source: the folder it is built from, with its build file, authors and license.
+hqx=
+for file in "$build"/gbarecomp-hqx.*; do
+    case $file in *.so|*.dylib) hqx=${file##*/} ;; esac
+done
+[ -n "$hqx" ] || die 1 "no gbarecomp-hqx library in $build: build KAMO with GBARECOMP_ENABLE_HQ2X=ON first"
+copy "$build/$hqx" "$pkg/$hqx"
+mkdir -p "$pkg/third-party" || die 1 "cannot create $pkg/third-party"
+cp -R external/gbarecomp/third_party/hqx "$pkg/third-party/hqx" || die 1 "cannot copy the hqx source"
+[ -f "$pkg/third-party/hqx/COPYING" ] || die 1 "the hqx license is missing from the package"
 copy "$build/assets/fonts/LatoLatin-Bold.ttf" "$pkg/assets/fonts/"
 copy "$build/assets/fonts/LatoLatin-Regular.ttf" "$pkg/assets/fonts/"
 copy assets/logo/kamo-logo.png "$pkg/assets/kamo/logo.png"
@@ -158,11 +170,16 @@ copy recomp/package/README.txt "$pkg/"
 copy LICENSE "$pkg/licenses/KAMO-LICENSE.txt"
 copy THIRD_PARTY_NOTICES.md "$pkg/licenses/THIRD_PARTY_NOTICES.md"
 copy external/gbarecomp/LICENSE "$pkg/licenses/GBARecomp-LICENSE.md"
+copy external/gbarecomp/third_party/hqx/COPYING "$pkg/licenses/hqx-LICENSE.txt"
 copy external/gbarecomp/external/arm-recomp-core/LICENSE "$pkg/licenses/arm-recomp-core-LICENSE.txt"
 copy external/gbarecomp/external/rbengine/LICENSE "$pkg/licenses/rbengine-LICENSE.txt"
 copy external/gbarecomp/external/recomp-net/LICENSE "$pkg/licenses/recomp-net-LICENSE.txt"
 copy external/recomp-ui/LICENSE "$pkg/licenses/recomp-ui-LICENSE.txt"
 copy external/recomp-ui/assets/common/fonts/NOTICE.md "$pkg/licenses/recomp-ui-fonts-NOTICE.md"
+# libjuice (MPL-2.0) is built into recomp-net for the ICE links; the build fetched its source.
+[ -f "$build/_deps/libjuice-src/LICENSE" ] ||
+    die 1 "libjuice's license is missing: build KAMO with RNET_ENABLE_ICE=ON first"
+copy "$build/_deps/libjuice-src/LICENSE" "$pkg/licenses/libjuice-LICENSE.txt"
 if [ "$os" = macOS ]; then bundle_macos_libraries; fi
 
 # Never ship game content.

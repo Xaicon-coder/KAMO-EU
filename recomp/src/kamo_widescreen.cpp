@@ -242,7 +242,7 @@ int object_windows(std::uint32_t pc, std::uint32_t original, std::uint32_t* out)
     case 0x0800A1EC: value = 21 + 2 * g.spawn_x; expected = 21; break;
     case 0x0800A20E: value = 16 + 2 * g.spawn_y; expected = 16; break;
     case 0x0800A68C: case 0x0800A4F8: value = 19 + 2 * g.spawn_x; expected = 19; break;
-    case 0x0800A6D4: case 0x0800A34C: value = 14 + 2 * g.spawn_y; expected = 14; break;; break;
+    case 0x0800A6D4: case 0x0800A34C: value = 14 + 2 * g.spawn_y; expected = 14; break;
     case 0x0803D7C4: case 0x0803D802: case 0x0803D8B4: case 0x0803D942:
         value = 168 + 16 * g.spawn_x; expected = 168; break;
     case 0x0803D7D8: case 0x0803D81A: case 0x0803D8C8: case 0x0803D956:

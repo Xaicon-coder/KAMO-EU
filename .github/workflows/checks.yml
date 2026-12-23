@@ -1,8 +1,9 @@
 # Checks every pull request (and main) on GitHub's machines. The game itself cannot be built
 # here: that needs the ROM, and the ROM never leaves a player's PC. So this checks what can be
 # checked without it: the repository holds no game content, every patch still applies to the
-# vendored copy it targets, and the tool scripts parse. Contributors still run tools/kamo_test.ps1
-# on their own PC with their own ROM.
+# vendored copy it targets, the tool scripts parse, the menu's texts are translated, and KAMO's own
+# code compiles, links and packages around an empty game (tools/kamo_build.sh --stub).
+# Contributors still run tools/kamo_test.ps1 on their own PC with their own ROM.
 name: Checks
 
 on:
@@ -25,12 +26,15 @@ jobs:
       - name: No game content or secrets
         shell: bash
         run: |
-          # Files this change adds or modifies (pull request: against its base; push: the commit).
+          # Files this change adds or modifies (pull request: against its base; push: every
+          # commit pushed, or the last one when GitHub does not say where the branch was).
           if [ -n "${{ github.base_ref }}" ]; then
             git fetch -q origin "${{ github.base_ref }}"
             files=$(git diff --name-only --diff-filter=AM "origin/${{ github.base_ref }}...HEAD")
           else
-            files=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD 2>/dev/null || git ls-files)
+            before="${{ github.event.before }}"
+            git cat-file -e "$before^{commit}" 2>/dev/null || before=HEAD~1
+            files=$(git diff --name-only --diff-filter=AM "$before" HEAD 2>/dev/null || git ls-files)
           fi
           bad=0
           while IFS= read -r f; do
@@ -40,7 +44,7 @@ jobs:
                 echo "::error file=$f::build output or local file: never commit it"; bad=1 ;;
             esac
             case "${f,,}" in
-              *.gba|*.agb|*.sav|*.state|*.srm|*.ss[0-9]|*bios*.bin|*netplay_secret*|*.paired)
+              *.gba|*.agb|*.sav|*.state|*.srm|*.ss[0-9]|*bios*.bin|*netplay_secret*|*.paired|*.apk|*.aab)
                 echo "::error file=$f::game content, save or secret: never commit it"; bad=1 ;;
             esac
             if [ -f "$f" ] && [ "$(stat -c %s "$f")" -gt 5242880 ]; then
@@ -84,6 +88,9 @@ jobs:
         shell: bash
         run: |
           for f in tools/*.sh; do bash -n "$f" || { echo "::error file=$f::bash syntax error"; exit 1; }; done
+          for f in tools/*.sh android/gradlew; do
+            [ -x "$f" ] || { echo "::error file=$f::not executable (git update-index --chmod=+x)"; exit 1; }
+          done
           pwsh -NoProfile -Command '
             $bad = 0
             Get-ChildItem tools, .claude -Recurse -Filter *.ps1 | ForEach-Object {
@@ -92,3 +99,23 @@ jobs:
               foreach ($e in $errors) { Write-Host "::error file=$($_.FullName)::$($e.Message)"; $bad = 1 }
             }
             exit $bad'
+
+      - name: Menu texts and RecompLauncher manifest
+        run: python3 tools/kamo_check_texts.py
+
+  stub-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q cmake ninja-build libsdl2-dev zlib1g-dev libgl-dev
+
+      - name: Compile and link KAMO without a ROM
+        run: tools/kamo_build.sh --stub --jobs 4 --min-free-gb 2
+
+      - name: Package it
+        run: tools/kamo_package.sh --build-dir build-stub --allow-stub

@@ -37,6 +37,7 @@
 #include "kamo_settings.h"
 #include "kamo_update.h"
 #include "kamo_widescreen.h"
+#include "mobile_platform.h"
 #include "player_config.h"
 #include "runtime.h"
 
@@ -184,12 +185,14 @@ void use_saves_folder(std::vector<std::string>& args, const std::filesystem::pat
 // one it does not know works as a gamepad once its mapping line is in gamecontrollerdb.txt next
 // to KAMO.exe (the community SDL_GameControllerDB format; KAMO ships none). Read when SDL opens
 // gamepads, by the menu and by the game alike. An SDL_GAMECONTROLLERCONFIG_FILE already set wins.
-void use_gamepad_mappings(const std::filesystem::path& dir) {
+// False when the folder has none.
+bool use_gamepad_mappings(const std::filesystem::path& dir) {
     std::error_code ec;
     const auto db = dir / "gamecontrollerdb.txt";
-    if (!std::filesystem::is_regular_file(db, ec)) return;
+    if (!std::filesystem::is_regular_file(db, ec)) return false;
     if (SDL_SetHintWithPriority(SDL_HINT_GAMECONTROLLERCONFIG_FILE, utf8_path(db).c_str(), SDL_HINT_DEFAULT))
         std::fprintf(stderr, "KAMO: gamepad mappings from %s\n", utf8_path(db).c_str());
+    return true;
 }
 
 bool take_flag(std::vector<std::string>& args, const char* flag) {
@@ -226,14 +229,26 @@ void attach_parent_console() {
 }
 #endif
 
-}  // namespace
+// RecompLauncher owns {install}/recompdata and passes it in RECOMPLAUNCHER_DATA. Copy known player
+// data once from the old portable/exe directory, but never overwrite anything already in {data}.
+void migrate_player_data(const std::filesystem::path& old_dir, const std::filesystem::path& dir) {
+    static const char* const kFiles[] = {"kamo.ini", "rom.cfg", "keybinds.ini", "input.ini"};
+    static const char* const kFolders[] = {"saves", "netplay"};
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    for (const char* name : kFiles) {
+        const auto from = old_dir / name, to = dir / name;
+        if (!std::filesystem::exists(to, ec) && std::filesystem::is_regular_file(from, ec))
+            std::filesystem::copy_file(from, to, ec);
+    }
+    for (const char* name : kFolders) {
+        const auto from = old_dir / name, to = dir / name;
+        if (std::filesystem::is_directory(from, ec) && !std::filesystem::exists(to, ec))
+            std::filesystem::copy(from, to, std::filesystem::copy_options::recursive, ec);
+    }
+}
 
-#if defined(__ANDROID__)
-extern "C" int SDL_main(int argc, char** argv);
-extern "C" int SDL_main(int argc, char** argv) {
-#else
-int main(int argc, char** argv) {
-#endif
+int kamo_main(int argc, char** argv) {
 #if defined(_WIN32)
     attach_parent_console();
 #endif
@@ -243,24 +258,27 @@ int main(int argc, char** argv) {
     options.launcher_region = "Europe";
 #if !defined(_WIN32)
     // Settings and assets live next to the executable. Started through PATH or a symlink,
-    // argv[0] does not lead there, so the folder comes from the executable itself.
+    // argv[0] does not lead there, so the folder comes from the executable itself. On Android
+    // both are in the app's private files folder, which SDL_main made the current one.
+#if defined(__ANDROID__)
+    static const std::string self_dir = std::filesystem::current_path().string();
+#else
     static const std::string self_dir = kamo::executable_path().parent_path().string();
+#endif
     if (!self_dir.empty()) options.config_dir = self_dir.c_str();
 #endif
-    const auto dir = [&options, argv] {
-#if defined(__ANDROID__)
-        const auto android_dir = std::filesystem::current_path();
-        return android_dir;
-#endif
-#if defined(_WIN32)
-        if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data)
-            return std::filesystem::absolute(std::filesystem::u8path(data)).lexically_normal();
-#else
-        if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data)
-            return std::filesystem::absolute(std::filesystem::u8path(data)).lexically_normal();
-#endif
-        return gbarecomp::player_config_directory(options, argv[0]);
-    }();
+    // Where KAMO's own files are (assets, libraries, uninstaller)...
+    const auto app_dir = gbarecomp::player_config_directory(options, argv[0]);
+    // ...and where the player's are: the same folder, unless RecompLauncher gives another.
+    auto dir = app_dir;
+    if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data) {
+        dir = std::filesystem::absolute(std::filesystem::u8path(data)).lexically_normal();
+        if (dir != app_dir) migrate_player_data(app_dir, dir);
+        // The runtime reads keybinds.ini and input.ini from config_dir: the files the menu writes.
+        static std::string data_dir;
+        data_dir = utf8_path(dir);
+        options.config_dir = data_dir.c_str();
+    }
     install_crash_notes(dir);
 
 #if defined(__ANDROID__)
@@ -269,40 +287,7 @@ int main(int argc, char** argv) {
         kamo::save_rom_path(dir, android_rom);
 #endif
 
-    // RecompLauncher owns {install}/recompdata and passes it here. Copy known player data once
-    // from the old portable/exe directory, but never overwrite anything already in {data}.
-    if (const char* launcher_data = std::getenv("RECOMPLAUNCHER_DATA");
-        launcher_data && *launcher_data) {
-        const auto old_dir = gbarecomp::player_config_directory(options, argv[0]);
-        if (old_dir != dir) {
-            static const char* kMigrationFiles[] = {
-                "kamo.ini", "rom.cfg", "keybinds.ini", "input.ini"
-            };
-            std::error_code migration_ec;
-            std::filesystem::create_directories(dir, migration_ec);
-            for (const char* name : kMigrationFiles) {
-                const auto from = old_dir / name;
-                const auto to = dir / name;
-                if (!std::filesystem::exists(to, migration_ec) &&
-                    std::filesystem::is_regular_file(from, migration_ec))
-                    std::filesystem::copy_file(from, to, migration_ec);
-            }
-            const auto from_saves = old_dir / "saves";
-            const auto to_saves = dir / "saves";
-            if (std::filesystem::is_directory(from_saves, migration_ec) &&
-                !std::filesystem::exists(to_saves, migration_ec))
-                std::filesystem::copy(from_saves, to_saves,
-                    std::filesystem::copy_options::recursive, migration_ec);
-            const auto from_netplay = old_dir / "netplay";
-            const auto to_netplay = dir / "netplay";
-            if (std::filesystem::is_directory(from_netplay, migration_ec) &&
-                !std::filesystem::exists(to_netplay, migration_ec))
-                std::filesystem::copy(from_netplay, to_netplay,
-                    std::filesystem::copy_options::recursive, migration_ec);
-        }
-    }
-
-    use_gamepad_mappings(dir);
+    if (!use_gamepad_mappings(dir) && dir != app_dir) use_gamepad_mappings(app_dir);
     // Before any window: the graphics device chosen in Options (the menu and the game).
     kamo::apply_gpu_choice(kamo::load_settings(dir).gpu, false);
 
@@ -337,7 +322,7 @@ int main(int argc, char** argv) {
     }
     options.netplay = netplay;
 
-    if (menu && !netplay->enabled && !kamo::run_frontend(args, options, dir)) return 0;
+    if (menu && !netplay->enabled && !kamo::run_frontend(args, options, dir, app_dir)) return 0;
 
     // --hqx 2|3|4: the HQx image filter (Options > Display and sound passes it). The runtime does
     // not know the flag, so KAMO takes it out. It only changes the picture this PC presents, after
@@ -376,7 +361,7 @@ int main(int argc, char** argv) {
         args.push_back("--volume");
         args.push_back(std::to_string(kamo::load_settings(dir).volume));
     }
-    kamo::setup_game_menu(options, dir);
+    kamo::setup_game_menu(options, dir, app_dir);
     // Alone the view may widen (Options or the in-game menu's True widescreen; --view-width sets
     // the starting width, 240 without it). Online it stays native.
     if (!netplay->enabled) kamo::configure_widescreen(options);
@@ -389,6 +374,9 @@ int main(int argc, char** argv) {
     // the room stayed listed until KAMO quit, since this process outlives the match (below).
     kamo::close_online(result);
     if (!menu) return result;
+#if defined(__ANDROID__)
+    return result;  // the app's process cannot start itself again: back to KAMO's first screen
+#endif
     // Leaving the game returns to KAMO's menu. The menu runs in a fresh process (the game
     // runtime is not built to start twice in one process); this first process waits, so a
     // launcher keeps tracking KAMO, and starts the menu again each time a game ends.
@@ -406,3 +394,27 @@ int main(int argc, char** argv) {
         }
     }
 }
+
+}  // namespace
+
+#if defined(__ANDROID__)
+// GBARecomp's Android shell starts this on SDL's thread, with no arguments. The runtime's own
+// setup enters the app's files folder (settings, saves, assets, the ROM the first screen
+// imported) and names the packaged game.toml; the game then needs a far larger stack than a Java
+// thread has, as the desktop builds reserve.
+extern "C" int SDL_main(int argc, char** argv);
+extern "C" int SDL_main(int argc, char** argv) {
+    std::vector<std::string> args(argv, argv + argc);
+    gbarecomp::MobileProcessOptions mobile;
+    mobile.game_config = "variants/b8kp/game.toml";
+    mobile.program_name = "./KAMO";
+    gbarecomp::mobile_prepare_process(args, mobile);
+    std::vector<char*> list;
+    list.reserve(args.size() + 1);
+    for (auto& a : args) list.push_back(a.data());
+    list.push_back(nullptr);
+    return gbarecomp::mobile_run_with_stack(kamo_main, int(args.size()), list.data());
+}
+#else
+int main(int argc, char** argv) { return kamo_main(argc, argv); }
+#endif

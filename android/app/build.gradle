@@ -2,11 +2,24 @@ plugins {
     id 'com.android.application'
 }
 
+// CMake finds Python by itself; -Ppython=<path> names one when it does not.
+def python = providers.gradleProperty('python').orNull
+def pythonArguments = python ? ["-DPython3_EXECUTABLE=${python.replace('\\', '/')}".toString(),
+                                "-DPYTHON_EXECUTABLE=${python.replace('\\', '/')}".toString()] : []
+
+// The logo and icon under the names the menu looks for.
+def kamoImages = layout.buildDirectory.dir('generated/kamoImages').get().asFile
+tasks.register('stageKamoImages', Sync) {
+    from(rootProject.file('../assets/logo/kamo-logo.png')) { rename { 'logo.png' } }
+    from(rootProject.file('../assets/icon/kamo-icon.png')) { rename { 'icon.png' } }
+    into(kamoImages)
+}
+
 ext.gbaGame = [
     applicationId: 'com.xaicon.kamoeu',
     namespace: 'com.xaicon.kamoeu',
-    versionCode: 100,
-    versionName: '1.0.0',
+    versionCode: 101,
+    versionName: '1.0.1',
     title: 'KAMO-EU',
     romLabel: 'Kirby & The Amazing Mirror Europe (B8KP)',
     romSha1: '6f478a455383a2a12378f292581dfd7300300700',
@@ -26,13 +39,21 @@ ext.gbaGame = [
     saveFile: 'saves/kirby-amazing-mirror.sav',
     saveBytes: 32768,
     cmakeArguments: [
-        '-DPython3_EXECUTABLE=C:/Users/adoro/AppData/Local/Microsoft/WindowsApps/python.exe',
-        '-DPYTHON_EXECUTABLE=C:/Users/adoro/AppData/Local/Microsoft/WindowsApps/python.exe',
         '-DGBARECOMP_NETPLAY=ON',
         '-DRNET_ENABLE_ICE=ON',
         '-DRNET_ICE_BUNDLE_STATIC=ON',
         '-DGBARECOMP_ENABLE_HQ2X=ON'
+    ] + pythonArguments,
+    // KAMO's menu and in-game menu: the same assets/ layout as next to the desktop executable.
+    payloadDirs: [
+        [from: rootProject.file('../external/recomp-ui/assets/common/fonts'), into: 'assets/fonts'],
+        [from: rootProject.file('../assets/menu'), into: 'assets/kamo/menu'],
+        [from: kamoImages, into: 'assets/kamo'],
     ],
+    // Raise it whenever a packaged file changes: an updated app installs the payload again.
+    payloadVersion: '2',
 ]
 
 apply from: rootProject.file('../external/gbarecomp/platform/android/gbarecomp-app.gradle')
+
+tasks.named('stageGbarecompPayload').configure { dependsOn('stageKamoImages') }

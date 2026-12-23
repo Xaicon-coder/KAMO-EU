@@ -246,21 +246,24 @@ bool apply_portable_update(const std::filesystem::path& staged) {
     const auto dir = staged.parent_path();
     std::error_code ec;
     std::vector<std::pair<std::filesystem::path, bool>> done;  // target, had an old file
-    bool ok = true;
+    // The whole list first: a folder that cannot be read must not leave a half-updated KAMO.
+    std::vector<std::filesystem::path> files;
     for (auto it = std::filesystem::recursive_directory_iterator(staged, ec);
-         ok && !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
-        if (!it->is_regular_file()) continue;
-        const auto target = dir / std::filesystem::relative(it->path(), staged, ec);
+         !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
+        if (it->is_regular_file(ec)) files.push_back(it->path());
+    bool ok = !ec && !files.empty();
+    for (std::size_t i = 0; ok && i < files.size(); ++i) {
+        const auto target = dir / files[i].lexically_relative(staged);
         auto old = target;
         old += kOldSuffix;
         std::filesystem::create_directories(target.parent_path(), ec);
         std::filesystem::remove(old, ec);
-        const bool had = std::filesystem::exists(target);
+        const bool had = std::filesystem::exists(target, ec);
         if (had) {
             std::filesystem::rename(target, old, ec);
             if (ec) { ok = false; break; }
         }
-        std::filesystem::rename(it->path(), target, ec);
+        std::filesystem::rename(files[i], target, ec);
         if (ec) {
             if (had) std::filesystem::rename(old, target, ec);
             ok = false;

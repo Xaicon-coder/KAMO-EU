@@ -65,7 +65,7 @@ if [ -n "$rom" ]; then
 fi
 cd "$root" || die 1 "cannot enter $root"
 [ -f external/gbarecomp/CMakeLists.txt ] && [ -f external/recomp-ui/recomp_ui.cmake ] ||
-    die 2 "the submodules are missing: git submodule update --init --recursive external/gbarecomp external/recomp-ui"
+    die 2 "external/gbarecomp or external/recomp-ui is incomplete: get a full copy of the repository again"
 command -v cmake >/dev/null 2>&1 || die 2 "cmake not found (see recomp/README.md)"
 command -v ninja >/dev/null 2>&1 || command -v ninja-build >/dev/null 2>&1 ||
     die 2 "ninja not found (see recomp/README.md)"

@@ -42,7 +42,7 @@ Play
 - Online problems: netplay\online.log and netplay\crash.log say what went wrong.
 
 Updates
-- KAMO checks for a new version when it opens and offers to update itself (installed copies).
+- KAMO checks for a new version when it opens and offers to update itself (Windows).
   On macOS and Linux it does not check: download new versions from
   https://github.com/Xaicon-coder/KAMO-EU/releases
   Everyone in an online room needs the same version.
@@ -50,5 +50,6 @@ Updates
 KAMO is an unofficial fan project, not affiliated with Nintendo or HAL Laboratory.
 This build includes GBARecomp (PolyForm Noncommercial License 1.0.0): it may only be used and
 shared for noncommercial purposes. License texts are in the "licenses" folder.
-The HQ2x-HQ4x filters use hqx (LGPL-2.1-or-later) in the separate gbarecomp-hqx.dll. Its complete
-source is in the "third-party\hqx" folder; you may rebuild the library and replace the DLL.
+The HQ2x-HQ4x filters use hqx (LGPL-2.1-or-later) in the separate gbarecomp-hqx library, next to
+KAMO. Its complete source is in the "third-party/hqx" folder; you may rebuild the library and
+replace the file.
