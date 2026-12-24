@@ -59,7 +59,7 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [ ] Windows: KAMO opens at once when a mouse, keyboard or controller does not answer Windows; it
   waited up to a minute (1.1.1, to be checked with a real gamepad)
 - [ ] Windows: an online match does not stop when a device is connected or removed while another one
-  does not answer (after 1.2.0; to be checked with a real gamepad, online)
+  does not answer (1.2.1; to be checked with a real gamepad, online)
 - [x] Every menu works with a gamepad or the keyboard (B / Esc goes back), and stays centred on a
   big or full-screen window (0.5.0)
 - [x] KAMO's menu, the in-game menu, the online banners and the Windows installer are available in
