@@ -46,6 +46,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 
 [CustomMessages]
 es.RomTitle=Tu copia del juego
@@ -75,6 +77,24 @@ it.RomWrong=Questo file non è Kirby & The Amazing Mirror (Europe). KAMO funzion
 it.PlayNow=Gioca ora
 it.DesktopIcon=Crea un collegamento sul desktop
 it.DeleteSaves=Vuoi eliminare anche i salvataggi?%n%nSe scegli No, restano in:%n%1%nReinstallando KAMO nella stessa cartella riprendi da lì.
+fr.RomTitle=Ta copie du jeu
+fr.RomSubtitle=KAMO ne contient pas le jeu. Choisis ta ROM de Kirby & The Amazing Mirror (Europe).
+fr.RomText=Choisis le fichier .gba de ta propre copie de Kirby & The Amazing Mirror (Europe). Une seule fois suffit : KAMO s'en souviendra.
+fr.RomLabel=Fichier de la ROM (.gba) :
+fr.RomMissing=Choisis le fichier .gba de ta ROM pour continuer.
+fr.RomWrong=Ce fichier n'est pas Kirby & The Amazing Mirror (Europe). KAMO ne fonctionne qu'avec cette version.
+fr.PlayNow=Jouer maintenant
+fr.DesktopIcon=Créer un raccourci sur le bureau
+fr.DeleteSaves=Supprimer aussi tes sauvegardes ?%n%nSi tu choisis Non, elles restent dans :%n%1%nEn réinstallant KAMO dans le même dossier, tu reprends là où tu en étais.
+de.RomTitle=Deine Kopie des Spiels
+de.RomSubtitle=KAMO enthält das Spiel nicht. Wähle deine ROM von Kirby & The Amazing Mirror (Europe).
+de.RomText=Wähle die .gba-Datei deiner eigenen Kopie von Kirby & The Amazing Mirror (Europe). Das ist nur einmal nötig: KAMO merkt sie sich.
+de.RomLabel=ROM-Datei (.gba):
+de.RomMissing=Wähle die .gba-Datei deiner ROM, um fortzufahren.
+de.RomWrong=Diese Datei ist nicht Kirby & The Amazing Mirror (Europe). KAMO funktioniert nur mit dieser Version.
+de.PlayNow=Jetzt spielen
+de.DesktopIcon=Verknüpfung auf dem Desktop erstellen
+de.DeleteSaves=Auch deine Spielstände löschen?%n%nWenn du Nein wählst, bleiben sie in:%n%1%nInstallierst du KAMO wieder im selben Ordner, spielst du dort weiter.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"

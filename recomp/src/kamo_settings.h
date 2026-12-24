@@ -16,6 +16,7 @@ inline std::string utf8(const std::filesystem::path& p) {
 
 struct Settings {
     std::string name;          // online display name
+    std::string language = "auto";  // en, es, it, fr or de (kamo_language.h); auto = the system's
     int scale = 3;             // window size, times the 240x160 screen
     int fullscreen = 0;        // 0 windowed, 1 borderless, 2 exclusive
     bool show_fps = false;     // frames per second in a corner

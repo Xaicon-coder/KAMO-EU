@@ -25,7 +25,7 @@ if(KAMO_WITH_BIOS AND NOT EXISTS "${KAMO_BIOS_DIR}/bios_recompiled.cpp")
     message(FATAL_ERROR "No recompiled BIOS in ${KAMO_BIOS_DIR}. See recomp/README.md.")
 endif()
 
-# Small KAMO changes to the submodules, kept as patches in recomp/patches
+# Small KAMO changes to the vendored copies in external/, kept as patches in recomp/patches
 # (gbarecomp-*.patch, recomp-ui-*.patch, recomp-net-*.patch) and applied to each checkout once,
 # in order. The patches form a series: a later one may change lines next to an earlier one, so
 # that earlier one no longer reverse-applies on its own. The newest patch that reverse-applies
@@ -61,7 +61,7 @@ function(kamo_apply_patches prefix checkout)
 endfunction()
 kamo_apply_patches(gbarecomp "${KAMO_GBARECOMP_DIR}")
 kamo_apply_patches(recomp-ui "${KAMO_RECOMP_UI_DIR}")
-# recomp-net is a submodule of GBARecomp; its patches go to that nested checkout.
+# recomp-net is vendored inside GBARecomp; its patches go to that nested copy.
 kamo_apply_patches(recomp-net "${KAMO_GBARECOMP_DIR}/external/recomp-net")
 
 if(KAMO_WITH_BIOS)
@@ -141,7 +141,8 @@ if(NOT ANDROID)
     gbarecomp_target_netplay_view_probe(KAMO src/view_probe_adapter.cpp)
 endif()
 # Added after the probe copies KAMO's sources: the menu belongs to the game only.
-target_sources(${KAMO_ANDROID_TARGET} PRIVATE src/kamo_frontend.cpp src/kamo_language.cpp src/kamo_settings.cpp src/kamo_update.cpp
+target_sources(${KAMO_ANDROID_TARGET} PRIVATE src/kamo_frontend.cpp src/kamo_language.cpp src/kamo_language_fr.cpp
+                            src/kamo_language_de.cpp src/kamo_settings.cpp src/kamo_update.cpp
                             src/kamo_kirby.cpp src/kamo_game_menu.cpp src/kamo_gpu.cpp src/kamo_widescreen.cpp)
 # HQ2x-HQ4x on desktop is the separate DLL. Android uses GBARecomp's bundled target until
 # mobile HQ library packaging is separately verified.

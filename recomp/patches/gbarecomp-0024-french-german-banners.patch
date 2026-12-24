@@ -1,0 +1,45 @@
+--- a/src/runtime/multiplayer_runner.cpp
++++ b/src/runtime/multiplayer_runner.cpp
+@@ -375,13 +375,16 @@ int run(const GbaNetplayLaunch& launch,const GbaNetplayBoot& boot) {
+     bool closing=false;
+     bool waiting_logged=false;
+     auto last_present=GbaNetplayPacer::Clock::now();
+-    // KAMO's menu sets KAMO_LANG=es for Spanish and it for Italian (the banners over the game).
++    // KAMO's menu sets KAMO_LANG=es, it, fr or de (the banners over the game); anything else is English.
+     const int lang=[] { const char* l=std::getenv("KAMO_LANG");
+         if (!l) return 0;
+         if (l[0]=='e' && l[1]=='s') return 1;
+         if (l[0]=='i' && l[1]=='t') return 2;
++        if (l[0]=='f' && l[1]=='r') return 3;
++        if (l[0]=='d' && l[1]=='e') return 4;
+         return 0; }();
+-    const auto L=[lang](const char* es,const char* en,const char* it) { return std::string(lang==1 ? es : lang==2 ? it : en); };
++    const auto L=[lang](const char* es,const char* en,const char* it,const char* fr,const char* de) {
++        const char* const texts[]={en,es,it,fr,de}; return std::string(texts[lang]); };
+     const auto leave=[&](const char* how) {
+         if (closing) return;
+         closing=true; match.request_checkpoint();
+@@ -573,15 +576,15 @@ int run(const GbaNetplayLaunch& launch,const GbaNetplayBoot& boot) {
+             std::string alert;
+             if (connection.phase==GbaConnectionPhase::Reconnecting) {
+                 std::string who=gba_netplay_seat_names(connection.seats);
+-                if (lang==1)
+-                    for (auto at=who.find("player ");at!=std::string::npos;at=who.find("player ",at))
+-                        who.replace(at,7,"jugador ");
+-                else if (lang==2)
+-                    for (auto at=who.find("player ");at!=std::string::npos;at=who.find("player ",at))
+-                        who.replace(at,7,"giocatore ");
+-                alert=L("Esperando al ","Waiting for ","In attesa di ")+who+" - "+std::to_string((connection.grace_remaining_ms+999)/1000)+" s";
++                if (lang) {
++                    const std::string player=L("jugador ","","giocatore ","joueur ","Spieler ");
++                    for (auto at=who.find("player ");at!=std::string::npos;at=who.find("player ",at+player.size()))
++                        who.replace(at,7,player);
++                }
++                alert=L("Esperando al ","Waiting for ","In attesa di ","En attente : ","Warte auf ")+who+" - "+std::to_string((connection.grace_remaining_ms+999)/1000)+" s";
+             } else if (closing || (match.checkpoint_pending() && !boot.finish_tick)) {
+-                alert=L("Guardando la partida...","Saving the match...","Salvataggio della partita...");
++                alert=L("Guardando la partida...","Saving the match...","Salvataggio della partita...",
++                        "Sauvegarde de la partie...","Die Partie wird gespeichert...");
+             }
+             if (alert!=previous_alert) { window.set_alert(alert.c_str()); previous_alert=alert; }
+         }
