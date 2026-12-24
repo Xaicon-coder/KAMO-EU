@@ -158,6 +158,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/stub"
           cp external/gbarecomp/tools/bios_smoke/dispatch_stub.cpp "$RUNNER_TEMP/stub/dispatch_table.cpp"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.30.3" > /dev/null
           cd android
           JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew --no-daemon assembleDebug \
             -PkamoGenerated="$RUNNER_TEMP/stub" -PgbaNativeJobs=4

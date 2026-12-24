@@ -6,6 +6,7 @@ Requirements:
 - JDK 17
 - Android SDK API 35
 - NDK 27.1.12297006
+- CMake 3.30.3 from the SDK (`cmake;3.30.3`)
 - Gradle 8.11.1
 
 Public build:
