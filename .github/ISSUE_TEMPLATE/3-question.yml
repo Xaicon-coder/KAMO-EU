@@ -1,0 +1,18 @@
+name: Question
+description: Ask for help with KAMO, or look for people to play with.
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never attach, link or ask for a ROM or BIOS file.** Issues that do will be deleted.
+        Setup, online rooms and saves are explained in [Playing](https://github.com/Xaicon-coder/KAMO-EU#playing).
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you want to do and what you have tried. For a problem, say your system and KAMO-EU version.
+    validations:
+      required: true

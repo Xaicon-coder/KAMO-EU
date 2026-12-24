@@ -58,9 +58,10 @@ reproduced by the GBARecomp runtime.
 | LAN / Direct IP rooms, 2–4 players, no sign-in | 🧪 Testing: not yet played in a real match |
 | Continue an online match | ✅ |
 | Installer and automatic updates | ✅ |
-| Interface languages | ✅ English, Spanish and Italian (follows the system language) |
+| Interface languages | ✅ English, Spanish, Italian, French and German: the system's, or the one chosen in **Options > Display** |
 | Coverage of every level, boss and sub-game in multiplayer | 🔨 In progress |
 | macOS and Linux builds | 🧪 Testing: build from source, untested |
+| Android | 🔨 Not ready: do not use the APK of 1.0.0, which lacks the menu's pictures and fonts; the fixed app is still to be played on a device |
 
 See the [roadmap](docs/ROADMAP.md) for details.
 
@@ -189,6 +190,7 @@ own ROM locally; nothing generated from it is committed.
 | `external/gbarecomp` | GBARecomp: recompiler and runtime (vendored, with KAMO's patches) |
 | `external/recomp-ui` | recomp-ui: online lobby backend, in-game menu, Dear ImGui (vendored) |
 | `tools/` | Build script with a RAM watchdog, the test suite and the packaging script (`.ps1` for Windows, `.sh` for Linux and macOS) |
+| `android/` | The Android app (not ready yet) |
 | `docs/` | Multiplayer design and roadmap |
 
 ## Contributing

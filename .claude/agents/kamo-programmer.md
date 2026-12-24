@@ -16,7 +16,7 @@ Before you start, read `CLAUDE.md`, `recomp/README.md` and the files you will to
   every commit.
 - Never copy code from another project without the maintainer's approval. If a fix needs it,
   stop and report what you would take, from where and under which license.
-- Do not edit generated code or the `external/` submodules. Fix KAMO's own sources, CMake or
+- Do not edit generated code or the vendored copies in `external/`. Fix KAMO's own sources, CMake or
   `recomp/game.toml`, then regenerate.
 - Code, comments, commit messages and docs in English.
 

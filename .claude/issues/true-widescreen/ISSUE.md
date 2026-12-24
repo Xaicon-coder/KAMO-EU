@@ -1,4 +1,4 @@
-# Issue #18: true 16:9 widescreen
+# True 16:9 widescreen (issue #18 of the original OmegaElMegadivo/KAMO)
 
 **Status:** first version, single player only, beta (`recomp/src/kamo_widescreen.cpp`).
 Options > Picture > Picture (Original / Stretched / Widescreen near-farthest, one

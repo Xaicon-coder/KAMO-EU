@@ -8,16 +8,21 @@ see the [code of conduct](CODE_OF_CONDUCT.md). Report security problems privatel
 
 You don't have to write code:
 
-- **Play and report.** Play the whole game (#10), or check one of the features in #37 that are
-  built but nobody has checked yet (a real gamepad, the image filters, a laptop with two graphics
-  cards, online between real PCs). Tick the box or open a bug report with what you saw.
-- **Linux and macOS.** Build and play on either one (#8).
-- **Code.** Issues labelled
-  [good first issue](https://github.com/Xaicon-coder/KAMO-EU/labels/good%20first%20issue) are
-  a good start; [#38](https://github.com/Xaicon-coder/KAMO-EU/issues/38) lists what 1.0 needs.
-  Say in the issue that you are taking it, so two people don't do the same work.
-- **Questions and match-ups** go to [Discussions](https://github.com/Xaicon-coder/KAMO-EU/discussions),
-  not issues.
+- **Play and report.** Play the whole game, or check one of the features that are built but nobody
+  has checked yet (a real gamepad, the image filters, a laptop with two graphics cards, online
+  between real PCs): they are the open boxes marked "to be checked" in the
+  [roadmap](docs/ROADMAP.md). Open an issue with what you saw, also when it works.
+- **Translations.** French and German need a native speaker's eye: `recomp/src/kamo_language_fr.cpp`
+  and `kamo_language_de.cpp`. `python tools/kamo_check_texts.py` checks that no text is missing.
+- **Linux, macOS and Android.** Build and play on any of them.
+- **Code.** Pick an open box in the roadmap and say in an
+  [issue](https://github.com/Xaicon-coder/KAMO-EU/issues) that you are taking it, so two people
+  don't do the same work.
+- **Questions** go in an [issue](https://github.com/Xaicon-coder/KAMO-EU/issues/new/choose) too
+  (choose "Question").
+
+Problems that the original USA KAMO has as well may already be known in
+[its issues](https://github.com/OmegaElMegadivo/KAMO/issues).
 
 ## Ground rules
 
@@ -35,7 +40,8 @@ into the git-ignored `generated/` folder, and builds `KAMO.exe`. Keep your ROM o
 repository, or inside `local/` (git-ignored). No BIOS is needed.
 
 On Windows, `tools/kamo_build.ps1` builds `KAMO` and `KAMOViewProbe` and stops the build if free
-memory runs low (the generated code needs about 2 GB per compile job).
+memory runs low (the generated code needs about 2 GB per compile job). With `-Stub` it compiles
+KAMO without a ROM, around an empty game that cannot play: enough to see that a change builds.
 
 What to expect: the recompiler writes about 850 MB of C++ into `generated/`, and the first build
 of it takes 15-30 minutes with 4-6 compile jobs (16 GB of RAM is enough at `-Jobs 4`; use fewer
@@ -68,7 +74,8 @@ boots without a BIOS, as players run it.
 ## Releases
 
 Bump the version in `project()` of `recomp/CMakeLists.txt`, build, run the tests, then
-`tools/kamo_package.ps1` (needs Inno Setup 6). Attach the installer, the zip and
+`tools/kamo_package.ps1` (needs Inno Setup 6) and `tools/kamo_check_package.ps1 -Zip <the zip>`,
+which starts the packaged KAMO without the build tools' DLLs. Attach the installer, the zip and
 `SHA256SUMS.txt` to the GitHub release: installed copies update from the latest release's
 `KAMO-EU-Setup-<version>.exe`. On Linux and macOS, `tools/kamo_package.sh` writes
 `KAMO-EU-<version>-<OS>-<arch>.tar.gz` and `SHA256SUMS-<OS>-<arch>.txt`.
@@ -99,12 +106,12 @@ GitHub's machines. One-time setup, by a repository admin, on a Windows PC with e
 
 ## Changes to GBARecomp and recomp-ui
 
-Both live under `external/` in this repository (vendored so the project builds as-is). KAMO's few
-changes to them live as patches in `recomp/patches/`
+Both live under `external/` in this repository (vendored so the project builds as-is), with KAMO's
+few changes already in them. Every change is also a patch in `recomp/patches/`
 (`gbarecomp-NNNN-*.patch`, `recomp-ui-NNNN-*.patch`, and `recomp-net-NNNN-*.patch` for
-GBARecomp's own recomp-net copy) and are applied to the checkouts when CMake configures
-`recomp/` if they are not already applied.
-Keep them small, and prefer proposing the change upstream.
+GBARecomp's own recomp-net copy), so a newer upstream version can take them again: CMake applies
+the ones that are missing when it configures `recomp/`. To change something there, commit the new
+patch and the changed file together. Keep patches small, and prefer proposing the change upstream.
 
 ## Pull requests
 
@@ -113,8 +120,9 @@ Keep them small, and prefer proposing the change upstream.
 - Run `tools/kamo_test.ps1` before sending; include the results.
 - Update `docs/ROADMAP.md` when a roadmap item changes.
 - `main` only changes through pull requests: each needs the **Checks** workflow to pass and a
-  maintainer's approval. Checks run on GitHub's machines without the ROM. They confirm the
+  maintainer's approval. Checks run on GitHub's machines without the ROM. They confirm that the
   change adds no game content or secrets, that every patch in `recomp/patches/` still applies,
-  and that the tool scripts parse. They cannot run the game, so your local test results are what
-  shows it works.
+  that the tool scripts parse, that no translation is missing, and that KAMO compiles and packages
+  around an empty game on Linux and Windows; on Windows the package must also start without the
+  build tools. They cannot run the game, so your local test results are what shows it works.
 - Maintainers review when they can. A small, focused pull request gets reviewed sooner.
