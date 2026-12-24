@@ -2,7 +2,8 @@
 # here: that needs the ROM, and the ROM never leaves a player's PC. So this checks what can be
 # checked without it: the repository holds no game content, every patch still applies to the
 # vendored copy it targets, the tool scripts parse, the menu's texts are translated, and KAMO's own
-# code compiles, links and packages around an empty game (tools/kamo_build.sh --stub).
+# code compiles, links and packages around an empty game on Linux and Windows (a "stub" build). On
+# Windows the package is also started as on a player's PC, without the build tools' DLLs.
 # Contributors still run tools/kamo_test.ps1 on their own PC with their own ROM.
 name: Checks
 
@@ -103,6 +104,12 @@ jobs:
       - name: Menu texts and RecompLauncher manifest
         run: python3 tools/kamo_check_texts.py
 
+      - name: Choice of language
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Werror -Irecomp/src recomp/tests/language_test.cpp \
+            recomp/src/kamo_language*.cpp -o "$RUNNER_TEMP/language_test"
+          "$RUNNER_TEMP/language_test"
+
   stub-build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -119,3 +126,34 @@ jobs:
 
       - name: Package it
         run: tools/kamo_package.sh --build-dir build-stub --allow-stub
+
+  windows-stub-build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      # The machine's own MSYS2, in C:\msys64 where the build scripts expect it. The same UCRT64
+      # packages as in recomp/README.md, without the compilers KAMO does not use.
+      - name: Build tools
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,sdl2-compat,zlib}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Compile and link KAMO without a ROM
+        run: |
+          ./tools/kamo_build.ps1 -Stub -Jobs 4 -MinFreeGB 2
+          if ($LASTEXITCODE -ne 0) { Get-Content build-stub/configure.log, build-stub/build.err -Tail 60 -ErrorAction SilentlyContinue; exit 1 }
+
+      - name: Package it
+        run: |
+          ./tools/kamo_package.ps1 -BuildDir build-stub -AllowStub
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Start the package without the build tools
+        run: |
+          ./tools/kamo_check_package.ps1 -Zip (Get-Item dist/KAMO-EU-*-Windows-x64-stub.zip).FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

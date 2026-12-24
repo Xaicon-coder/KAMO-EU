@@ -43,7 +43,7 @@ components.
 ## GBARecomp
 
 The recompiled build in `recomp/` uses GBARecomp (https://github.com/mstan/gbarecomp) by
-Matthew Stanley as the `external/gbarecomp` submodule: the ARM/Thumb recompiler that translates
+Matthew Stanley, vendored in `external/gbarecomp`: the ARM/Thumb recompiler that translates
 the player's ROM and BIOS to C++, and the runtime the recompiled game runs on.
 
 GBARecomp is licensed under the PolyForm Noncommercial License 1.0.0

@@ -13,6 +13,7 @@
 
 #include "kamo_game.h"
 #include "kamo_gpu.h"
+#include "kamo_language.h"
 #include "sha1.h"
 
 namespace kamo {
@@ -80,6 +81,7 @@ Settings load_settings(const std::filesystem::path& dir) {
         if (eq == std::string::npos) continue;
         const auto key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
         if (key == "name") s.name = clip(value, 24);
+        else if (key == "language") { Language known; s.language = language_from_code(value, known) ? value : "auto"; }
         else if (key == "scale") s.scale = std::clamp(to_int(value, 3), 1, 6);
         else if (key == "fullscreen") s.fullscreen = std::clamp(to_int(value, 0), 0, 2);
         else if (key == "show_fps") s.show_fps = value == "1";
@@ -108,6 +110,7 @@ void save_settings(const std::filesystem::path& dir, const Settings& s) {
     std::ostringstream out;
     out << "[kamo]\n"
         << "name = " << s.name << "\n"
+        << "language = " << s.language << "\n"
         << "scale = " << s.scale << "\n"
         << "fullscreen = " << s.fullscreen << "\n"
         << "show_fps = " << (s.show_fps ? 1 : 0) << "\n"

@@ -11,8 +11,8 @@ you also played a real match (two windows, or two PCs) and how it went. -->
 
 - [ ] `tools/kamo_test.ps1` passes on my PC (all tests)
 - [ ] No game content: no ROM, BIOS, saves, save states, screenshots of the game, or generated code
-- [ ] Changes to GBARecomp, recomp-net or recomp-ui are patches in `recomp/patches/`, not commits
-      inside the submodules
+- [ ] Every change under `external/` (GBARecomp, recomp-net, recomp-ui) is also a patch in
+      `recomp/patches/`
 - [ ] No code copied from another project without asking first in an issue
 - [ ] `docs/ROADMAP.md` updated if a roadmap item changed
 - [ ] Code, comments, commit messages and docs are in English

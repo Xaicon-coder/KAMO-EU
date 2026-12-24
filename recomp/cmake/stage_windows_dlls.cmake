@@ -50,7 +50,7 @@ while(queue)
         if(opens_sdl3)
             if(NOT EXISTS "${BIN}/SDL3.dll" AND NOT EXISTS "${DEST}/SDL3.dll")
                 message(FATAL_ERROR "SDL2.dll opens SDL3.dll at run time and ${BIN} has none "
-                    "(pacman -S mingw-w64-x86_64-sdl3)")
+                    "(pacman -S mingw-w64-ucrt-x86_64-sdl3)")
             endif()
             list(APPEND queue SDL3.dll)
         endif()

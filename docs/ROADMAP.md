@@ -12,7 +12,9 @@ runtime used up to 0.1.x was retired in 0.2.x.
   net-rollback and peers4.
 - [x] Existing player data is migrated safely when started through RecompLauncher.
 - [ ] The Windows download starts on a PC without MSYS2: 1.0.0 lacks `SDL3.dll` and does not; 1.0.1
-  ships it (to be checked with the packaged 1.0.1).
+  ships it (to be checked with the packaged 1.0.1). Later packages are checked by
+  `tools/kamo_check_package.ps1`, with an empty game on every change and with the real one before
+  a release.
 - [ ] A real 3–4-player match is verified between separate PCs.
 - [ ] A portable release is package-tested together with a standalone start without the launcher.
 - [ ] The final stable release is published as a full GitHub release, not a pre-release.
@@ -42,7 +44,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
   The HUD stays put at the screen's edges: the phone top left, the ability, lives and health
   bottom left, the area name bottom right; the other Kirbys' icons and offscreen markers too. The in-game menu (F1 / R3) changes it too, while playing.
   Checked in the hub and the title demo levels. Still to do:
-  a real playthrough, and an online view policy (#18)
+  a real playthrough, and an online view policy
+  ([issue #18](https://github.com/OmegaElMegadivo/KAMO/issues/18) of the original KAMO)
 - [ ] Image filters in Options: sharp pixels, smooth, HQ2x/HQ3x/HQ4x (built; not yet checked in
   the game)
 - [ ] Graphics card choice in Options > Display > Advanced (dedicated by default on laptops with
@@ -56,8 +59,10 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [x] Every menu works with a gamepad or the keyboard (B / Esc goes back), and stays centred on a
   big or full-screen window (0.5.0)
 - [x] KAMO's menu, the in-game menu, the online banners and the Windows installer are available in
-  English, Spanish and Italian, following the system language; `KAMO_LANG` (`en`, `es`,
-  `it`) overrides it everywhere but in the installer
+  English, Spanish and Italian, following the system language; `KAMO_LANG` (`en`, `es`, `it`,
+  `fr`, `de`) overrides it everywhere but in the installer
+- [ ] French and German everywhere too, and the language chosen in Options > Display (automatic by
+  default); to be checked in the game, and the texts by a native speaker
 - [ ] Keyboard A = Z, B = X by default; the left stick moves; keyboard and gamepad buttons change
   from the game menu (F1 > Keyboard / Gamepad) and apply at once (0.6.3, to be checked)
 - [ ] Full gamepad support in KAMO's menu (Recomp reports): gamepad buttons change from
@@ -125,7 +130,11 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [x] Windows build: installer and zip on GitHub Releases
 - [x] Automatic updates, checked and verified each time the menu opens: installed copies run the installer, portable copies swap their own files
 - [ ] Automatic Windows release from a version tag (`.github/workflows/release.yml`, on a
-  self-hosted runner that has the ROM; written, not yet run)
+  self-hosted runner that has the ROM; written, no run has finished yet)
+- [x] Windows check on GitHub for every change: KAMO compiles around an empty game, and its package
+  starts without the build tools
+- [ ] Windows build with MSYS2's UCRT64 toolchain, in place of the one MSYS2 has been retiring since
+  March 2026 (written; the real game is still to be built, tested and packaged with it)
 - [x] RecompLauncher support (`recomplauncher.json` in the zip)
 - [ ] RecompLauncher fixes, to be checked with the launcher itself: the menu finds its art, fonts and
   HQ filters next to KAMO.exe, and the game uses the keys and gamepad buttons kept in the data folder

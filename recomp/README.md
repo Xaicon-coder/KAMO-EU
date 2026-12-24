@@ -13,8 +13,8 @@ development only).
 ## Requirements (Windows)
 
 - Python 3.11+
-- MSYS2 with the MINGW64 toolchain:
-  `pacman -S --needed mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-SDL2 mingw-w64-x86_64-zlib`
+- [MSYS2](https://www.msys2.org) in `C:\msys64`, with the UCRT64 toolchain:
+  `pacman -S --needed mingw-w64-ucrt-x86_64-{toolchain,cmake,ninja,SDL2,zlib}`
 - Your own dump of Kirby & The Amazing Mirror (Europe) (En,Fr,De,Es,It), SHA-1 `6f478a455383a2a12378f292581dfd7300300700`
 
 ## Requirements (Linux)
@@ -33,7 +33,7 @@ development only).
 
 ## Build
 
-From the repository root, with `C:\msys64\mingw64\bin` first on `PATH`:
+From the repository root, with `C:\msys64\ucrt64\bin` first on `PATH`:
 
 ```powershell
 # 1. The recompiler
@@ -50,6 +50,11 @@ cmake --build build-recomp --target KAMO -j 6   # the generated code needs ~2 GB
 
 `tools/cli.py` looks for the recompiler at
 `external/gbarecomp/build/cli-release/core/Release/gba_recompile.exe`; copy it there after step 1.
+
+`tools/kamo_build.ps1 -Rom <kirby.gba>` runs the three steps with a RAM watchdog (later builds do
+not need `-Rom`), and starts a build folder again if it was made with another compiler; without the
+script, delete such a folder first. `tools/kamo_build.ps1 -Stub` only checks that KAMO compiles and
+links, without a ROM (in `build-stub\`; that build cannot play).
 
 ## Build on Linux and macOS
 
@@ -71,8 +76,9 @@ ROM (in `build-stub/`; that build cannot play).
 Start `KAMO.exe` (`./KAMO` on Linux and macOS) with no arguments to open KAMO's menu
 (`recomp/src/kamo_frontend.cpp`): the first time it asks for the ROM, then offers Play alone,
 Play online and Options. Settings are kept next to the executable in `kamo.ini`, `rom.cfg` and
-`keybinds.ini`, or in the folder RecompLauncher passes in `RECOMPLAUNCHER_DATA`. `KAMO_LANG=en`,
-`es` or `it` overrides the system language.
+`keybinds.ini`, or in the folder RecompLauncher passes in `RECOMPLAUNCHER_DATA`. KAMO's texts
+follow the system language or the one chosen in Options > Display; `KAMO_LANG=en`, `es`, `it`,
+`fr` or `de` overrides both.
 `--rom <kirby.gba>` (or `--no-menu`) boots straight into the game. `--stretch 1` stretches the
 picture over the whole window or screen, alone and online (patch
 `gbarecomp-0006-stretch-to-fill.patch`). The menu passes it when **Stretch to fill the screen**
@@ -149,6 +155,11 @@ and `SHA256SUMS.txt`. The package carries `gbarecomp-hqx.dll` with its complete 
 `third-party/hqx`. The version comes from `project()` in `recomp/CMakeLists.txt`. Publish the
 installer and the zip with every release: copies of KAMO update themselves from the latest GitHub release
 (`recomp/src/kamo_update.cpp`). Never include a ROM, BIOS, save or anything from `generated/`.
+
+`tools/kamo_check_package.ps1 -Zip <the zip>` unpacks the zip in a new folder and runs
+`KAMO.exe --check` there with only Windows on `PATH`: a DLL or an asset missing from the package
+makes it fail. `--check` needs no ROM and opens no window. GitHub does the same with an empty game
+on every change (`.github/workflows/checks.yml`).
 
 On Linux and macOS, `tools/kamo_package.sh --build-dir build-recomp` writes the `KAMO` folder,
 `KAMO-EU-<version>-<Linux|macOS>-<arch>.tar.gz` and `SHA256SUMS-<OS>-<arch>.txt` to `dist/`,

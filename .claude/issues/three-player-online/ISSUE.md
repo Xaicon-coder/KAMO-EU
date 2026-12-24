@@ -55,7 +55,7 @@ guest: rnet_lobby: launch refused - this client is not connected to the host ove
 ## State of the code
 
 - The untested recomp-net fallback is only in `recomp-net-no-ice-fallback.patch` (not applied).
-  recomp-net is a nested submodule of GBARecomp: to keep a change there, add it as a KAMO patch
+  recomp-net is vendored inside GBARecomp: to keep a change there, add it as a KAMO patch
   (`recomp/patches/recomp-net-*.patch`) and a `kamo_apply_patches` call for that checkout.
 - The 0.3.2 server-relay forcing was removed from `recomp/src/kamo_frontend.cpp`; only a clearer
   Spanish/English message for `ice_not_connected` is left.

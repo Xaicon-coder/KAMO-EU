@@ -1,16 +1,49 @@
-// Italian texts of KAMO's menu and of the in-game menu, keyed by their English text.
-// Generated from the UI strings; keep the keys identical to the English texts in
-// kamo_frontend.cpp and kamo_game_menu.cpp.
+// Choosing the language, and the Italian texts of KAMO's menu and of the in-game menu, keyed by their
+// English text. Keep the keys identical to the English texts in kamo_frontend.cpp and
+// kamo_game_menu.cpp; tools/kamo_check_texts.py checks every table.
 #include "kamo_language.h"
 
-#include <string>
-#include <unordered_map>
-
 namespace kamo {
-namespace {
 
-const std::unordered_map<std::string, const char*>& italian_texts() {
-    static const std::unordered_map<std::string, const char*> texts = {
+const char* language_code(Language language) {
+    switch (language) {
+    case Language::English: return "en";
+    case Language::Spanish: return "es";
+    case Language::Italian: return "it";
+    case Language::French: return "fr";
+    case Language::German: return "de";
+    }
+    return "en";
+}
+
+bool language_from_code(const std::string& code, Language& language) {
+    for (const auto l : {Language::English, Language::Spanish, Language::Italian, Language::French, Language::German}) {
+        if (code != language_code(l)) continue;
+        language = l;
+        return true;
+    }
+    return false;
+}
+
+Language pick_language(const char* forced, bool by_kamo, const std::string& setting, Language system) {
+    Language language = system;
+    if (forced && !by_kamo && language_from_code(forced, language)) return language;
+    language_from_code(setting, language);
+    return language;
+}
+
+const char* translated_text(Language language, const char* english) {
+    if (!english || !english[0]) return nullptr;
+    const Texts* texts = language == Language::Italian ? &italian_texts()
+                       : language == Language::French  ? &french_texts()
+                       : language == Language::German  ? &german_texts() : nullptr;
+    if (!texts) return nullptr;
+    const auto found = texts->find(english);
+    return found == texts->end() ? nullptr : found->second;
+}
+
+const Texts& italian_texts() {
+    static const Texts texts = {
         {"  (private)", "  (privata)"},
         {"  - you", "  - tu"},
         {" (details in ", " (dettagli in "},
@@ -38,6 +71,7 @@ const std::unordered_map<std::string, const char*>& italian_texts() {
         {"Audio", "Audio"},
         {"Auto (recommended) adjusts by itself. Lower responds sooner, higher stutters less. The host decides.", "Auto (consigliato) si regola da solo. Più basso risponde prima, più alto ha meno scatti. Decide l'host."},
         {"Automatic (the dedicated one if there are two)", "Automatica (la dedicata se ce ne sono due)"},
+        {"Automatic (the system's)", "Automatica (quella del sistema)"},
         {"Back", "Indietro"},
         {"Back to main menu", "Torna al menu principale"},
         {"Backspace", "Backspace"},
@@ -122,6 +156,7 @@ const std::unordered_map<std::string, const char*>& italian_texts() {
         {"Keys while you play.", "Tasti mentre giochi."},
         {"LAN / Direct IP", "LAN / IP diretto"},
         {"LAN / Direct IP rooms (same network, Radmin VPN...) need no Discord.", "Le stanze LAN / IP diretto (stessa rete, Radmin VPN...) non richiedono Discord."},
+        {"Language", "Lingua"},
         {"Leave room", "Lascia la stanza"},
         {"Left Shift", "Shift sinistro"},
         {"Light", "Leggere"},
@@ -234,6 +269,7 @@ const std::unordered_map<std::string, const char*>& italian_texts() {
         {"The host closed the room.", "L'host ha chiuso la stanza."},
         {"The host removed you from the room.", "L'host ti ha rimosso dalla stanza."},
         {"The host starts the match.", "L'host avvia la partita."},
+        {"The language of KAMO's menus and messages, not of the game.", "La lingua dei menu e dei messaggi di KAMO, non del gioco."},
         {"The match could not start: ", "Impossibile avviare la partita: "},
         {"The message could not be sent.", "Impossibile inviare il messaggio."},
         {"The room is full.", "La stanza è piena."},
@@ -252,8 +288,8 @@ const std::unordered_map<std::string, const char*>& italian_texts() {
         {"Verifying the download", "Verifica del download"},
         {"View mode", "Modalità vista"},
         {"Vivid", "Vivaci"},
-        {"Vivid shows the game's colors as they are. The others imitate the colors of a real console's screen.", "Vivaci mostra i colori del gioco così come sono. Gli altri imitano i colori dello schermo di una console reale."},
         {"Vivid shows the game's colors as they are. The others imitate a real console's screen.", "Vivaci mostra i colori del gioco così come sono. Gli altri imitano lo schermo di una console reale."},
+        {"Vivid shows the game's colors as they are. The others imitate the colors of a real console's screen.", "Vivaci mostra i colori del gioco così come sono. Gli altri imitano i colori dello schermo di una console reale."},
         {"Volume", "Volume"},
         {"Waiting", "In attesa"},
         {"Waiting for everyone to connect...", "In attesa che tutti si connettano..."},
@@ -294,15 +330,6 @@ const std::unordered_map<std::string, const char*>& italian_texts() {
         {"your UDP port %u could not be opened (%s). Turn on UPnP on your router or forward that port, or the others cannot join the match.", "impossibile aprire la tua porta UDP %u (%s). Attiva l'UPnP sul router o inoltra quella porta, altrimenti gli altri non possono entrare nella partita."},
     };
     return texts;
-}
-
-}  // namespace
-
-const char* italian_text(const char* english) {
-    if (!english || !english[0]) return nullptr;
-    const auto& texts = italian_texts();
-    const auto found = texts.find(english);
-    return found == texts.end() ? nullptr : found->second;
 }
 
 }  // namespace kamo

@@ -1,8 +1,11 @@
 # Packages a standalone release build of KAMO for players: the KAMO folder, the portable zip, the installer
 # (Inno Setup 6) and SHA256SUMS.txt, all in -OutDir. No ROM, BIOS or save is ever included.
+# -AllowStub also packages a build made with kamo_build.ps1 -Stub, to try this script (its files are
+# named *-stub; it cannot play).
 param(
     [string]$BuildDir = "build-recomp",
-    [string]$OutDir = "dist"
+    [string]$OutDir = "dist",
+    [switch]$AllowStub
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -11,10 +14,19 @@ Set-Location $root
 $version = (Select-String recomp/CMakeLists.txt -Pattern 'project\(KAMORecomp VERSION ([0-9.]+)').Matches[0].Groups[1].Value
 $out = Join-Path $root $OutDir
 $pkg = Join-Path $out "KAMO"
+$build = Join-Path $root $BuildDir
+if (-not (Test-Path "$build\KAMO.exe")) { throw "no KAMO.exe in ${build}: build it first (tools/kamo_build.ps1)" }
+if (-not (Select-String "$build\CMakeCache.txt" -Pattern '^CMAKE_CXX_COMPILER:[A-Z]+=C:/msys64/ucrt64/' -Quiet)) {
+    throw "$build was not built with MSYS2's UCRT64 toolchain: build it again with tools/kamo_build.ps1"
+}
+$game = Select-String "$build\CMakeCache.txt" -Pattern '^KAMO_GENERATED_DIR:[A-Z]+=(.+)$' | Select-Object -First 1
+$stub = -not $game -or -not (Test-Path (Join-Path $game.Matches[0].Groups[1].Value "recompiled_*.cpp"))
+if ($stub -and -not $AllowStub) { throw "$build has no recompiled game: build it with your ROM (tools/kamo_build.ps1 -Rom <file>)" }
+$suffix = if ($stub) { "-stub" } else { "" }
+if ($stub) { "Packaging a stub build, which cannot play (-AllowStub)." }
 if (Test-Path $pkg) { Remove-Item -Recurse -Force $pkg }
 New-Item -ItemType Directory -Force "$pkg\assets\fonts", "$pkg\assets\kamo", "$pkg\licenses", "$pkg\third-party" | Out-Null
 
-$build = Join-Path $root $BuildDir
 Copy-Item "$build\KAMO.exe" $pkg
 # The build lists the DLLs KAMO.exe needs (recomp/cmake/stage_windows_dlls.cmake). Each one shipped
 # needs its license in THIRD_PARTY_NOTICES.md: add it there before adding a DLL here.
@@ -30,13 +42,13 @@ foreach ($dll in $dlls) { Copy-Item (Join-Path $build $dll) $pkg }
 # libiconv (LGPL): its license texts, and where to get the source of exactly this version.
 if ($dlls -contains "libiconv-2.dll") {
     $pacman = "C:\msys64\usr\bin\pacman.exe"
-    $iconv = if (Test-Path $pacman) { & $pacman -Q mingw-w64-x86_64-libiconv }
-    if ("$iconv" -notmatch '^mingw-w64-x86_64-libiconv (\S+)$') { throw "cannot read the version of libiconv from MSYS2's pacman" }
+    $iconv = if (Test-Path $pacman) { & $pacman -Q mingw-w64-ucrt-x86_64-libiconv }
+    if ("$iconv" -notmatch '^mingw-w64-ucrt-x86_64-libiconv (\S+)$') { throw "cannot read the version of libiconv from MSYS2's pacman" }
     $iconvVersion = $Matches[1]
     Copy-Item tools/licenses/LGPL-3.0.txt "$pkg\licenses\libiconv-LGPL-3.0.txt"
     Copy-Item tools/licenses/GPL-3.0.txt "$pkg\licenses\libiconv-GPL-3.0.txt"
     Set-Content "$pkg\licenses\libiconv-SOURCE.txt" @(
-        "libiconv-2.dll is GNU libiconv, unmodified, from the MSYS2 package mingw-w64-x86_64-libiconv $iconvVersion."
+        "libiconv-2.dll is GNU libiconv, unmodified, from the MSYS2 package mingw-w64-ucrt-x86_64-libiconv $iconvVersion."
         "SDL3.dll uses it. You may replace it with your own build of the library."
         "Its source, with MSYS2's build files, is mingw-w64-libiconv-$iconvVersion.src.tar.* in"
         "https://repo.msys2.org/mingw/sources/ ; the original source is in https://ftp.gnu.org/gnu/libiconv/")
@@ -73,7 +85,7 @@ Copy-Item $juice "$pkg\licenses\libjuice-LICENSE.txt"
 $bad = Get-ChildItem $pkg -Recurse -File | Where-Object { $_.Extension -in ".gba", ".bin", ".sav", ".state", ".paired", ".cfg" }
 if ($bad) { throw "game or player files in the package: $($bad.FullName -join ', ')" }
 
-$zip = Join-Path $out "KAMO-EU-$version-Windows-x64.zip"
+$zip = Join-Path $out "KAMO-EU-$version-Windows-x64$suffix.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 # Files at the top of the zip: RecompLauncher reads recomplauncher.json next to KAMO.exe there.
 # Not Compress-Archive: in Windows PowerShell 5.1 it writes "assets\kamo\...", and unzippers that
@@ -92,11 +104,11 @@ try {
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw "Inno Setup 6 is not installed (winget install JRSoftware.InnoSetup)" }
-& $iscc /Q "/DAppVersion=$version" "/DSourceDir=$pkg" "/DOutputDir=$out" recomp/package/kamo-setup.iss
+& $iscc /Q "/DAppVersion=$version" "/DSourceDir=$pkg" "/DOutputDir=$out" "/FKAMO-EU-Setup-$version$suffix" recomp/package/kamo-setup.iss
 if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
 
-$files = Get-ChildItem $out -File | Where-Object { $_.Name -like "KAMO-EU-*$version*" }
+$files = Get-ChildItem $out -File | Where-Object { $_.Name -like "KAMO-EU-*$version*" -and ($_.Name -like "*-stub.*") -eq $stub }
 $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } |
-    Set-Content (Join-Path $out "SHA256SUMS.txt")
+    Set-Content (Join-Path $out "SHA256SUMS$suffix.txt")
 "KAMO $version packaged in $out"
 $files | ForEach-Object { "  {0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }

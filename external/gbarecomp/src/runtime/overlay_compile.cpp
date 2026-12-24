@@ -69,7 +69,7 @@ std::string gxx_path() {
         if (e[0]) return e;
     }
 #if defined(_WIN32)
-    return "C:/msys64/mingw64/bin/g++.exe";
+    return "C:/msys64/ucrt64/bin/g++.exe";
 #else
     return "c++";
 #endif

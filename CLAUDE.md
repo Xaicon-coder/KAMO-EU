@@ -1,7 +1,7 @@
 # KAMO — notes for Claude Code
 
 Native PC version of Kirby & The Amazing Mirror (Europe, B8KP) with online co-op for up to four players.
-Static recompilation on GBARecomp, C++20, CMake, MSYS2 MinGW. Start with `README.md`,
+Static recompilation on GBARecomp, C++20, CMake, MSYS2 UCRT64. Start with `README.md`,
 `docs/MULTIPLAYER.md` and `docs/ROADMAP.md`; setup and testing are in `CONTRIBUTING.md`.
 `recomp/game.toml` is the European configuration (EU addresses, widescreen hooks, `code_copy`);
 `recomp/game.us.toml` keeps the original USA configuration for reference only.
@@ -17,7 +17,7 @@ Static recompilation on GBARecomp, C++20, CMake, MSYS2 MinGW. Start with `README
 
 ## How KAMO is built
 
-- The game is a static recompilation on GBARecomp (submodule `external/gbarecomp`, PolyForm
+- The game is a static recompilation on GBARecomp (vendored in `external/gbarecomp`, PolyForm
   Noncommercial); the lobby backend and in-game menu are recomp-ui (`external/recomp-ui`, MIT). KAMO's own
   code is `recomp/` (host, `game.toml`, patches, package files) and `tools/`.
 - Generated game code lives in the git-ignored `generated/`; see `recomp/README.md`. KAMO links no
@@ -25,8 +25,11 @@ Static recompilation on GBARecomp, C++20, CMake, MSYS2 MinGW. Start with `README
   (patch `gbarecomp-0002-native-bios.patch`), in single player and netplay.
 - KAMO's own menu (ROM setup, Play alone / online, Options, updates) is `recomp/src/kamo_*.cpp`,
   drawn with recomp-ui's Dear ImGui; online rooms use recomp-ui's lobby backend.
-- KAMO's changes to GBARecomp are patches in `recomp/patches/`, applied at CMake configure time.
-  Never commit inside the submodule.
+- KAMO's changes to GBARecomp, recomp-net and recomp-ui are patches in `recomp/patches/`; the
+  vendored copies already have them, and CMake applies the missing ones when it configures. Never
+  change `external/` without adding the matching patch in the same commit.
+- KAMO's texts are in English and Spanish where they are used, and in `recomp/src/kamo_language*.cpp`
+  for Italian, French and German: `python tools/kamo_check_texts.py` finds the missing ones.
 - Netplay is GBARecomp's whole-session netplay: every peer runs all linked consoles, only input
   crosses the network. It refuses the interpreter fallback, so add code the recompiler missed to
   `recomp/game.toml` (`[[extra_func]]`, `[[code_copy]]`) and regenerate.
@@ -36,7 +39,8 @@ Static recompilation on GBARecomp, C++20, CMake, MSYS2 MinGW. Start with `README
 ## Workflow
 
 - Build: `tools/kamo_build.ps1`. Test: `tools/kamo_test.ps1` (ROM path in `local/rom.ini`);
-  every test must pass before committing. Package: `tools/kamo_package.ps1` (Inno Setup 6).
+  every test must pass before committing. Package: `tools/kamo_package.ps1` (Inno Setup 6), then
+  `tools/kamo_check_package.ps1`. Without the ROM: `kamo_build.ps1 -Stub` (compile check only).
 - Linux and macOS: `tools/kamo_build.sh`, `kamo_test.sh`, `kamo_package.sh` (keep them bash
   3.2-compatible). `tools/kamo_test_inputs/` holds the sub-game scripts `kamo_test.ps1` writes;
   regenerate them when that script changes.

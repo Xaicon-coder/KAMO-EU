@@ -78,45 +78,57 @@ namespace {
 Language g_language = Language::English;
 const char* T(const char* es, const char* en) {
     if (g_language == Language::Spanish) return es;
-    if (g_language == Language::Italian)
-        if (const char* it = italian_text(en)) return it;
-    return en;
+    const char* own = translated_text(g_language, en);
+    return own ? own : en;
 }
 
-void detect_language() {
-    // KAMO_LANG already set (by the player, or by the menu that started this process) wins.
-    if (const char* chosen = std::getenv("KAMO_LANG")) {
-        const std::string lang = chosen;
-        if (lang == "en") { g_language = Language::English; return; }
-        if (lang == "es") { g_language = Language::Spanish; return; }
-        if (lang == "it") { g_language = Language::Italian; return; }
-    }
+// The C runtime's environment, which std::getenv reads (SDL_setenv does not reach it on Windows).
+void set_env(const char* name, const char* value) {
+#if defined(_WIN32)
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+Language system_language() {
+    Language language = Language::English;
 #if defined(_WIN32)
     switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
-    case LANG_SPANISH: g_language = Language::Spanish; break;
-    case LANG_ITALIAN: g_language = Language::Italian; break;
-    default: g_language = Language::English; break;
+    case LANG_SPANISH: language = Language::Spanish; break;
+    case LANG_ITALIAN: language = Language::Italian; break;
+    case LANG_FRENCH: language = Language::French; break;
+    case LANG_GERMAN: language = Language::German; break;
+    default: break;
     }
 #else
     // The first of the system's preferred languages (macOS settings, or LANGUAGE / LANG).
-    g_language = Language::English;
     if (SDL_Locale* locales = SDL_GetPreferredLocales()) {
-        if (locales[0].language && std::strcmp(locales[0].language, "es") == 0)
-            g_language = Language::Spanish;
-        else if (locales[0].language && std::strcmp(locales[0].language, "it") == 0)
-            g_language = Language::Italian;
+        if (locales[0].language) language_from_code(locales[0].language, language);
         SDL_free(locales);
     }
 #endif
-    const char* lang = g_language == Language::Spanish ? "es"
-                     : g_language == Language::Italian ? "it" : "en";
-    // The online match draws its banners ("Waiting for player 2") in the runtime: tell it. The
-    // C runtime's environment, which std::getenv reads (SDL_setenv does not reach it on Windows).
-#if defined(_WIN32)
-    _putenv_s("KAMO_LANG", lang);
-#else
-    setenv("KAMO_LANG", lang, 1);
-#endif
+    return language;
+}
+
+// Marks a KAMO_LANG that KAMO wrote. The menus this process starts after a game inherit both, and
+// must still follow a language chosen later in Options.
+constexpr const char* kLangByKamo = "KAMO_LANG_BY_KAMO";
+
+// `setting` is the language kept in kamo.ini. The online match draws its banners ("Waiting for
+// player 2") in the runtime, which reads KAMO_LANG.
+void apply_language(const std::string& setting) {
+    g_language = pick_language(std::getenv("KAMO_LANG"), std::getenv(kLangByKamo) != nullptr, setting, system_language());
+    const char* forced = std::getenv("KAMO_LANG");
+    if (forced && std::strcmp(forced, language_code(g_language)) == 0) return;
+    set_env("KAMO_LANG", language_code(g_language));
+    set_env(kLangByKamo, "1");
+}
+
+// A language picked in Options: it also replaces the KAMO_LANG this KAMO was started with.
+void choose_language(const std::string& setting) {
+    set_env(kLangByKamo, "1");
+    apply_language(setting);
 }
 
 // ---- look -------------------------------------------------------------------------------
@@ -260,6 +272,19 @@ ImFont* g_big_font = nullptr;
 
 float center_x(float width) { return std::max(0.0f, (ImGui::GetContentRegionAvail().x - width) * 0.5f); }
 
+// `width`, or more when the label needs it: some languages say it longer. 0 fits the label already.
+float label_width(const char* label, float width) {
+    if (width <= 0) return width;
+    return std::max(width, ImGui::CalcTextSize(label, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2);
+}
+
+// 320, or more when the longest of a list's choices needs it (its arrow is as wide as it is high).
+float choices_width(const char* const* names, int count) {
+    float widest = 0;
+    for (int i = 0; i < count; ++i) widest = std::max(widest, ImGui::CalcTextSize(names[i]).x);
+    return std::max(320.0f, widest + ImGui::GetStyle().FramePadding.x * 2 + ImGui::GetFrameHeight());
+}
+
 bool big_button(const char* label, float width = 340, bool enabled = true) {
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + center_x(width));
     if (g_plate) {
@@ -284,7 +309,7 @@ bool big_button(const char* label, float width = 340, bool enabled = true) {
 bool button(const char* label, float width = 0, bool enabled = true) {
     ImGui::BeginDisabled(!enabled);
     ImGui::PushStyleColor(ImGuiCol_Text, rgb(255, 255, 255));
-    const bool pressed = ImGui::Button(label, ImVec2(width, 0));
+    const bool pressed = ImGui::Button(label, ImVec2(label_width(label, width), 0));
     ImGui::PopStyleColor();
     ImGui::EndDisabled();
     return pressed;
@@ -294,7 +319,7 @@ bool soft_button(const char* label, float width = 0) {
     ImGui::PushStyleColor(ImGuiCol_Button, kSoft);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kSoftHover);
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, kSoftActive);
-    const bool pressed = ImGui::Button(label, ImVec2(width, 0));
+    const bool pressed = ImGui::Button(label, ImVec2(label_width(label, width), 0));
     ImGui::PopStyleColor(3);
     return pressed;
 }
@@ -387,7 +412,8 @@ bool draw_pad_keyboard(const char* title) {
     ImGui::SameLine();
     if (soft_button(T("Borrar", "Delete"), 100)) erase();
     ImGui::SameLine();
-    if (ImGui::Button(T("Listo", "Done"), ImVec2(100, 0))) done = true;
+    const char* done_label = T("Listo", "Done");
+    if (ImGui::Button(done_label, ImVec2(label_width(done_label, 100), 0))) done = true;
     ImGui::SameLine();
     if (soft_button(T("Cancelar", "Cancel"), 100)) cancel = true;
     ImGui::TextDisabled("%s", T("A: escribir   X: borrar   Y: espacio   LB: mayúsculas   Start: listo   B: cancelar",
@@ -1057,8 +1083,12 @@ bool plate_button(const char* id, const char* label, ImVec2 pos, ImVec2 size, fl
 
     // The label: white with a plum shadow, centred a little above the middle (the plate's lip).
     ImFont* font = g_big_font ? g_big_font : ImGui::GetFont();
-    const float fs = font_size * scale;
-    const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0, label);
+    float fs = font_size * scale;
+    ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0, label);
+    if (const float room = (b.x - a.x) * 0.88f; ts.x > room) {  // a long label is drawn smaller, inside the plate
+        fs *= room / ts.x;
+        ts = font->CalcTextSizeA(fs, FLT_MAX, 0, label);
+    }
     const ImVec2 at(std::floor(c.x - ts.x / 2), std::floor(c.y - ts.y / 2 - (b.y - a.y) * 0.04f));
     dl->AddText(font, fs, ImVec2(at.x + fs * 0.09f, at.y + fs * 0.13f), hex(0x98266a), label);
     dl->AddText(font, fs, at, enabled ? IM_COL32_WHITE : IM_COL32(235, 225, 240, 255), label);
@@ -2168,9 +2198,11 @@ void screen_room(Front& f) {
     const float members_w = has_chat ? std::floor(ImGui::GetContentRegionAvail().x * 0.56f) : 0;
     ImGui::BeginChild("members", ImVec2(members_w, panel_h), ImGuiChildFlags_AlwaysUseWindowPadding);
     if (ImGui::BeginTable("m", 4, ImGuiTableFlags_RowBg)) {
-        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, has_chat ? 96 : 110);
+        const float seat_w = ImGui::CalcTextSize((std::string(T("Jugador", "Player")) + " 4").c_str()).x + 2;
+        const float state_w = ImGui::CalcTextSize(T("Esperando", "Waiting")).x + 2;
+        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, std::max(has_chat ? 96.0f : 110.0f, seat_w));
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, has_chat ? 96 : 120);
+        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, std::max(has_chat ? 96.0f : 120.0f, state_w));
         ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, has_chat ? 64 : 90);
         for (int i = 0; i < count; ++i) {
             RecompLauncherCNetplayMember m{};
@@ -2371,15 +2403,40 @@ bool capture_pad_button(Front& f, const SDL_Event& e) {
     return true;
 }
 
+struct LanguageName { Language language; const char* name; };
+const LanguageName kLanguageNames[] = {
+    {Language::English, "English"}, {Language::Spanish, "Español"}, {Language::Italian, "Italiano"},
+    {Language::French, "Français"}, {Language::German, "Deutsch"},
+};
+
 void screen_options(Front& f) {
     heading(T("Opciones", "Options"));
     bool changed = false;
     ImGui::BeginChild("opts", ImVec2(0, ImGui::GetContentRegionAvail().y - 70), ImGuiChildFlags_AlwaysUseWindowPadding);
     if (ImGui::BeginTabBar("tabs")) {
         // The same three groups as the in-game menu (F1 / R3): Display, Picture, Sound.
-        if (ImGui::BeginTabItem(T("Pantalla", "Display"))) {
+        // "###": an id apart from the text, so this tab and its Language row stay selected when a new
+        // language changes every label.
+        if (ImGui::BeginTabItem((std::string(T("Pantalla", "Display")) + "###display").c_str())) {
             focus_on_enter(f);  // opened with a gamepad: the selected tab takes the focus
             ImGui::Spacing();
+            {   // First of all, and each language by its own name: for a player who cannot read the rest.
+                const char* names[1 + std::size(kLanguageNames)] = {T("Automático (el del sistema)", "Automatic (the system's)")};
+                int language = 0;
+                for (int i = 0; i < int(std::size(kLanguageNames)); ++i) {
+                    names[i + 1] = kLanguageNames[i].name;
+                    if (f.settings.language == language_code(kLanguageNames[i].language)) language = i + 1;
+                }
+                ImGui::SetNextItemWidth(choices_width(names, int(std::size(names))));
+                if (ImGui::Combo((std::string(T("Idioma", "Language")) + "###language").c_str(), &language, names,
+                                 int(std::size(names)))) {
+                    f.settings.language = language ? language_code(kLanguageNames[language - 1].language) : "auto";
+                    choose_language(f.settings.language);
+                    changed = true;
+                }
+                hint(T("El idioma de los menús y mensajes de KAMO, no el del juego.",
+                       "The language of KAMO's menus and messages, not of the game."));
+            }
             ImGui::SetNextItemWidth(320);
             changed |= ImGui::SliderInt(T("Tamaño de la ventana", "Window size"), &f.settings.scale, 1, 6, "x%d");
             {
@@ -2411,7 +2468,7 @@ void screen_options(Front& f) {
                     gpu_names[i] = T(kGpus[i].es, kGpus[i].en);
                     if (f.settings.gpu == kGpus[i].id) gpu = i;
                 }
-                ImGui::SetNextItemWidth(320);
+                ImGui::SetNextItemWidth(choices_width(gpu_names, int(std::size(kGpus))));
                 if (ImGui::Combo(T("Tarjeta gráfica", "Graphics card"), &gpu, gpu_names, int(std::size(kGpus)))) {
                     f.settings.gpu = kGpus[gpu].id;
                     apply_gpu_choice(f.settings.gpu, true);
@@ -2613,18 +2670,21 @@ void screen_options(Front& f) {
             ImGui::SameLine();
             ImGui::BeginGroup();
             int column = 0;
+            float swatch_w = 116;  // every swatch as wide as the longest name needs
+            for (const auto& choice : kColorChoices)
+                swatch_w = std::max(swatch_w, std::ceil(ImGui::CalcTextSize(T(choice.es, choice.en)).x) + 42);
             for (const auto& choice : kColorChoices) {
                 const bool selected = choice.rgb == current;
                 ImGui::PushID(choice.en);
                 const ImVec2 at = ImGui::GetCursorScreenPos();
-                if (ImGui::InvisibleButton("##c", ImVec2(116, 34), ImGuiButtonFlags_EnableNav)) {
+                if (ImGui::InvisibleButton("##c", ImVec2(swatch_w, 34), ImGuiButtonFlags_EnableNav)) {
                     f.settings.kirby_color = choice.rgb == kOriginalColor ? "" : kirby_color_text(choice.rgb);
                     f.kirby_override.clear();  // the choice replaces KAMO_KIRBY_COLOR in this window
                     changed = true;
                 }
                 const bool hovered = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
-                dl->AddRectFilled(at, ImVec2(at.x + 116, at.y + 34), ImGui::ColorConvertFloat4ToU32(hovered ? kSoftHover : kSoft), 6);
-                if (selected) dl->AddRect(at, ImVec2(at.x + 116, at.y + 34), IM_COL32(255, 227, 109, 255), 6, 0, 2);
+                dl->AddRectFilled(at, ImVec2(at.x + swatch_w, at.y + 34), ImGui::ColorConvertFloat4ToU32(hovered ? kSoftHover : kSoft), 6);
+                if (selected) dl->AddRect(at, ImVec2(at.x + swatch_w, at.y + 34), IM_COL32(255, 227, 109, 255), 6, 0, 2);
                 const std::uint32_t sw = choice.rgb == kOriginalColor ? 0xFF8CC8 : choice.rgb;
                 dl->AddRectFilled(ImVec2(at.x + 8, at.y + 9), ImVec2(at.x + 24, at.y + 25),
                                   IM_COL32((sw >> 16) & 255, (sw >> 8) & 255, sw & 255, 255), 3);
@@ -2715,18 +2775,18 @@ void note_online_copy(Front& f) {
 
 }  // namespace
 
-Language use_language() {
-    detect_language();
+Language use_language(const std::filesystem::path& dir) {
+    apply_language(load_settings(dir).language);
     return g_language;
 }
 
 bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options,
                   const std::filesystem::path& dir, const std::filesystem::path& app_dir) {
-    detect_language();
     Front f;
     f.dir = dir;
     f.options = &options;
     f.settings = load_settings(dir);
+    apply_language(f.settings.language);
     // Developer switch: KAMO_KIRBY_COLOR=RRGGBB gives this window its own Kirby colour (several
     // windows of one PC share kamo.ini). Never saved; a colour picked in Options replaces it.
     if (const char* kc = SDL_getenv("KAMO_KIRBY_COLOR"); kc && kc[0])
