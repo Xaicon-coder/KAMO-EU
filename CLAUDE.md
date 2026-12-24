@@ -1,7 +1,7 @@
 # KAMO — notes for Claude Code
 
 Native PC version of Kirby & The Amazing Mirror (Europe, B8KP) with online co-op for up to four players.
-Static recompilation on GBARecomp, C++20, CMake, MSYS2 MinGW. Start with `README.md`,
+Static recompilation on GBARecomp, C++20, CMake, MSYS2 UCRT64. Start with `README.md`,
 `docs/MULTIPLAYER.md` and `docs/ROADMAP.md`; setup and testing are in `CONTRIBUTING.md`.
 `recomp/game.toml` is the European configuration (EU addresses, widescreen hooks, `code_copy`);
 `recomp/game.us.toml` keeps the original USA configuration for reference only.

@@ -26,13 +26,13 @@ Before you start, read `CLAUDE.md`, `recomp/README.md` and the files you will to
 git switch -c <short-topic>      # never commit straight to main
 ```
 
-## Build (Windows, MSYS2 MinGW)
+## Build (Windows, MSYS2 UCRT64)
 
 The generated game is huge. Never compile with more than 6 jobs; always use the RAM watchdog,
 which stops the build if free memory drops under the limit.
 
 ```powershell
-$env:PATH = "C:\msys64\mingw64\bin;$env:PATH"
+$env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
 powershell -File tools/kamo_build.ps1 -Jobs 6 -MinFreeGB 5
 ```
 

@@ -136,11 +136,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The machine's own MSYS2, in C:\msys64 where the build scripts expect it. The same MINGW64
+      # The machine's own MSYS2, in C:\msys64 where the build scripts expect it. The same UCRT64
       # packages as in recomp/README.md, without the compilers KAMO does not use.
       - name: Build tools
         run: |
-          C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --noconfirm --needed mingw-w64-x86_64-{gcc,cmake,ninja,sdl2-compat,zlib}"
+          C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,sdl2-compat,zlib}"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Compile and link KAMO without a ROM

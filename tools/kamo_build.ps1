@@ -4,6 +4,7 @@
 # -Rom <file> first builds the recompiler and recompiles your ROM into generated/ (needed once,
 # and again after changing recomp/game.toml).
 # -Stub is a compile check without a ROM: it links an empty game that cannot play (in build-stub).
+# Needs MSYS2's UCRT64 toolchain in C:\msys64 (recomp/README.md).
 param([int]$Jobs = 6, [double]$MinFreeGB = 5, [string]$BuildDir = "", [string]$Rom = "", [switch]$Stub)
 
 $ErrorActionPreference = "Stop"
@@ -15,7 +16,21 @@ if ($Rom) {
 }
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
-if (Test-Path "C:\msys64\mingw64\bin") { $env:PATH = "C:\msys64\mingw64\bin;$env:PATH" }
+$toolchain = "C:\msys64\ucrt64\bin"
+if (-not (Test-Path "$toolchain\g++.exe")) {
+    "MSYS2's UCRT64 toolchain is not installed: there is no $toolchain\g++.exe."
+    "Install MSYS2 (https://www.msys2.org) in C:\msys64, then run in its shell:"
+    "  pacman -S --needed mingw-w64-ucrt-x86_64-{toolchain,cmake,ninja,SDL2,zlib}"
+    exit 2
+}
+$env:PATH = "$toolchain;$env:PATH"
+# CMake keeps the compiler a build folder was first configured with. If that was another one, start
+# the folder again: its objects and DLLs must not be mixed with this toolchain's.
+function Get-FreshFlag($dir) {
+    if (-not (Test-Path "$dir\CMakeCache.txt")) { return }
+    $cached = Select-String "$dir\CMakeCache.txt" -Pattern '^CMAKE_CXX_COMPILER:[A-Z]+=(.+)$'
+    if ($cached -and $cached.Matches[0].Groups[1].Value -notlike "$($toolchain.Replace('\', '/'))/*") { "--fresh" }
+}
 New-Item -ItemType Directory -Force $BuildDir | Out-Null
 
 if ($Rom) {
@@ -23,7 +38,7 @@ if ($Rom) {
     "Building the recompiler (build-gbarecomp) and recompiling the ROM into generated/b8kp..."
     $env:GBARECOMP_CORE = Join-Path $root "build-gbarecomp\gba_recompile.exe"
     $steps = @(
-        "cmake -S external/gbarecomp -B build-gbarecomp -G Ninja -DCMAKE_BUILD_TYPE=Release",
+        "cmake $(Get-FreshFlag build-gbarecomp) -S external/gbarecomp -B build-gbarecomp -G Ninja -DCMAKE_BUILD_TYPE=Release",
         "cmake --build build-gbarecomp --target gba_recompile -j $Jobs",
         "python external/gbarecomp/tools/cli.py build --rom `"$Rom`" --output generated/b8kp --config recomp/game.toml --codegen-shards 64 --force"
     )
@@ -44,7 +59,9 @@ if ($Stub) {
 } else {
     $generated = Join-Path $root "generated\b8kp\generated"
 }
-cmake -S recomp -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release "-DKAMO_GENERATED_DIR=$($generated.Replace('\', '/'))" *> "$BuildDir\configure.log"
+$fresh = @(Get-FreshFlag $BuildDir)
+if ($fresh) { "$BuildDir was configured with another compiler: building it again from the start" }
+cmake @fresh -S recomp -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release "-DKAMO_GENERATED_DIR=$($generated.Replace('\', '/'))" *> "$BuildDir\configure.log"
 if ($LASTEXITCODE -ne 0) { Get-Content "$BuildDir\configure.log" -Tail 20; exit 1 }
 
 $p = Start-Process cmake -ArgumentList "--build $BuildDir --target KAMO KAMOViewProbe -j $Jobs" `

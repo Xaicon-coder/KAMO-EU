@@ -133,8 +133,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
   self-hosted runner that has the ROM; written, no run has finished yet)
 - [ ] Windows check on GitHub for every change: KAMO compiles around an empty game, and its package
   starts without the build tools (written; first run to come)
-- [ ] Move the Windows build from MSYS2's MINGW64 to UCRT64: MSYS2 has been retiring MINGW64 since
-  March 2026 and may drop packages KAMO needs
+- [ ] Windows build with MSYS2's UCRT64 toolchain, in place of the one MSYS2 has been retiring since
+  March 2026 (written; the real game is still to be built, tested and packaged with it)
 - [x] RecompLauncher support (`recomplauncher.json` in the zip)
 - [ ] RecompLauncher fixes, to be checked with the launcher itself: the menu finds its art, fonts and
   HQ filters next to KAMO.exe, and the game uses the keys and gamepad buttons kept in the data folder

@@ -80,6 +80,14 @@ set(RNET_ICE_BUNDLE_STATIC ON CACHE BOOL "" FORCE)
 # as the separate, replaceable gbarecomp-hqx.dll.
 set(GBARECOMP_ENABLE_HQ2X ON CACHE BOOL "" FORCE)
 set(GBARECOMP_RUNTIME_UI_ROOT "${KAMO_RECOMP_UI_DIR}" CACHE PATH "" FORCE)
+if(WIN32 AND MINGW)
+    # SDL2 and the DLLs next to KAMO.exe come from the toolchain that compiles it (MSYS2's UCRT64,
+    # see README.md), not from the MSYS2 folder GBARecomp names by default.
+    get_filename_component(KAMO_MINGW_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    get_filename_component(KAMO_MINGW_PREFIX "${KAMO_MINGW_BIN}" DIRECTORY)
+    set(GBARECOMP_MINGW_PREFIX_UNIX "${KAMO_MINGW_PREFIX}" CACHE PATH "MSYS2 environment with SDL2")
+    set(GBARECOMP_MINGW_RUNTIME_BIN "${KAMO_MINGW_BIN}" CACHE PATH "Folder with the MinGW runtime DLLs")
+endif()
 add_subdirectory("${KAMO_GBARECOMP_DIR}" gbarecomp EXCLUDE_FROM_ALL)
 if(NOT TARGET gbarecomp_hqx)
     message(FATAL_ERROR "GBARecomp did not build its HQx library (GBARECOMP_ENABLE_HQ2X needs SDL2).")

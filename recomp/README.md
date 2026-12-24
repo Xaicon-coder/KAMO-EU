@@ -13,10 +13,8 @@ development only).
 ## Requirements (Windows)
 
 - Python 3.11+
-- MSYS2 with the MINGW64 toolchain:
-  `pacman -S --needed mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-SDL2 mingw-w64-x86_64-zlib`
-  (MSYS2 is [retiring MINGW64](https://www.msys2.org/news/) in favour of UCRT64; KAMO's scripts
-  still use MINGW64, see the [roadmap](../docs/ROADMAP.md))
+- [MSYS2](https://www.msys2.org) in `C:\msys64`, with the UCRT64 toolchain:
+  `pacman -S --needed mingw-w64-ucrt-x86_64-{toolchain,cmake,ninja,SDL2,zlib}`
 - Your own dump of Kirby & The Amazing Mirror (Europe) (En,Fr,De,Es,It), SHA-1 `6f478a455383a2a12378f292581dfd7300300700`
 
 ## Requirements (Linux)
@@ -35,7 +33,7 @@ development only).
 
 ## Build
 
-From the repository root, with `C:\msys64\mingw64\bin` first on `PATH`:
+From the repository root, with `C:\msys64\ucrt64\bin` first on `PATH`:
 
 ```powershell
 # 1. The recompiler
@@ -54,8 +52,9 @@ cmake --build build-recomp --target KAMO -j 6   # the generated code needs ~2 GB
 `external/gbarecomp/build/cli-release/core/Release/gba_recompile.exe`; copy it there after step 1.
 
 `tools/kamo_build.ps1 -Rom <kirby.gba>` runs the three steps with a RAM watchdog (later builds do
-not need `-Rom`). `tools/kamo_build.ps1 -Stub` only checks that KAMO compiles and links, without a
-ROM (in `build-stub\`; that build cannot play).
+not need `-Rom`), and starts a build folder again if it was made with another compiler; without the
+script, delete such a folder first. `tools/kamo_build.ps1 -Stub` only checks that KAMO compiles and
+links, without a ROM (in `build-stub\`; that build cannot play).
 
 ## Build on Linux and macOS
 

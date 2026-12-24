@@ -16,6 +16,9 @@ $out = Join-Path $root $OutDir
 $pkg = Join-Path $out "KAMO"
 $build = Join-Path $root $BuildDir
 if (-not (Test-Path "$build\KAMO.exe")) { throw "no KAMO.exe in ${build}: build it first (tools/kamo_build.ps1)" }
+if (-not (Select-String "$build\CMakeCache.txt" -Pattern '^CMAKE_CXX_COMPILER:[A-Z]+=C:/msys64/ucrt64/' -Quiet)) {
+    throw "$build was not built with MSYS2's UCRT64 toolchain: build it again with tools/kamo_build.ps1"
+}
 $game = Select-String "$build\CMakeCache.txt" -Pattern '^KAMO_GENERATED_DIR:[A-Z]+=(.+)$' | Select-Object -First 1
 $stub = -not $game -or -not (Test-Path (Join-Path $game.Matches[0].Groups[1].Value "recompiled_*.cpp"))
 if ($stub -and -not $AllowStub) { throw "$build has no recompiled game: build it with your ROM (tools/kamo_build.ps1 -Rom <file>)" }
@@ -39,13 +42,13 @@ foreach ($dll in $dlls) { Copy-Item (Join-Path $build $dll) $pkg }
 # libiconv (LGPL): its license texts, and where to get the source of exactly this version.
 if ($dlls -contains "libiconv-2.dll") {
     $pacman = "C:\msys64\usr\bin\pacman.exe"
-    $iconv = if (Test-Path $pacman) { & $pacman -Q mingw-w64-x86_64-libiconv }
-    if ("$iconv" -notmatch '^mingw-w64-x86_64-libiconv (\S+)$') { throw "cannot read the version of libiconv from MSYS2's pacman" }
+    $iconv = if (Test-Path $pacman) { & $pacman -Q mingw-w64-ucrt-x86_64-libiconv }
+    if ("$iconv" -notmatch '^mingw-w64-ucrt-x86_64-libiconv (\S+)$') { throw "cannot read the version of libiconv from MSYS2's pacman" }
     $iconvVersion = $Matches[1]
     Copy-Item tools/licenses/LGPL-3.0.txt "$pkg\licenses\libiconv-LGPL-3.0.txt"
     Copy-Item tools/licenses/GPL-3.0.txt "$pkg\licenses\libiconv-GPL-3.0.txt"
     Set-Content "$pkg\licenses\libiconv-SOURCE.txt" @(
-        "libiconv-2.dll is GNU libiconv, unmodified, from the MSYS2 package mingw-w64-x86_64-libiconv $iconvVersion."
+        "libiconv-2.dll is GNU libiconv, unmodified, from the MSYS2 package mingw-w64-ucrt-x86_64-libiconv $iconvVersion."
         "SDL3.dll uses it. You may replace it with your own build of the library."
         "Its source, with MSYS2's build files, is mingw-w64-libiconv-$iconvVersion.src.tar.* in"
         "https://repo.msys2.org/mingw/sources/ ; the original source is in https://ftp.gnu.org/gnu/libiconv/")
