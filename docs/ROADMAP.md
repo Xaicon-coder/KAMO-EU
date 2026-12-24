@@ -56,6 +56,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
   Sound): full screen mode, FPS, screen colors (vivid, GBA, GBA SP), scanlines and enhanced
   audio are in both and kept for the next game; the game menu's separate Audio switch is gone
   (volume 0 mutes)
+- [ ] Windows: KAMO opens at once when a mouse, keyboard or controller does not answer Windows; it
+  waited up to a minute (1.1.1, to be checked with a real gamepad)
 - [x] Every menu works with a gamepad or the keyboard (B / Esc goes back), and stays centred on a
   big or full-screen window (0.5.0)
 - [x] KAMO's menu, the in-game menu, the online banners and the Windows installer are available in

@@ -176,6 +176,7 @@ void prepare_performance_run() {
     _putenv_s("SDL_VIDEODRIVER", "dummy");
     _putenv_s("SDL_AUDIODRIVER", "dummy");
     _putenv_s("SDL_RENDER_DRIVER", "software");
+    _putenv_s("SDL_DIRECTINPUT_ENABLED", "0");  // nobody plays: do not wait for controllers
     _putenv_s("GBARECOMP_DIAGNOSTICS_DIR", ".");
 }
 #else
