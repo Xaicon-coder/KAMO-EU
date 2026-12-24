@@ -131,8 +131,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [x] Automatic updates, checked and verified each time the menu opens: installed copies run the installer, portable copies swap their own files
 - [ ] Automatic Windows release from a version tag (`.github/workflows/release.yml`, on a
   self-hosted runner that has the ROM; written, no run has finished yet)
-- [ ] Windows check on GitHub for every change: KAMO compiles around an empty game, and its package
-  starts without the build tools (written; first run to come)
+- [x] Windows check on GitHub for every change: KAMO compiles around an empty game, and its package
+  starts without the build tools
 - [ ] Windows build with MSYS2's UCRT64 toolchain, in place of the one MSYS2 has been retiring since
   March 2026 (written; the real game is still to be built, tested and packaged with it)
 - [x] RecompLauncher support (`recomplauncher.json` in the zip)
