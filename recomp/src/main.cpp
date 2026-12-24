@@ -31,6 +31,7 @@
 #include <SDL_version.h>
 
 #include "hq2x_filter.h"
+#include "kamo_controllers.h"
 #include "kamo_frontend.h"
 #include "kamo_game.h"
 #include "kamo_game_menu.h"
@@ -328,6 +329,7 @@ int kamo_main(int argc, char** argv) {
     // from the player's saves.
     const bool performance_run = take_flag(args, kamo::kPerformanceTestFlag);
     if (performance_run) kamo::prepare_performance_run();
+    else if (std::find(args.begin(), args.end(), "--no-window") == args.end()) kamo::check_controller_search();
     // --use-rom <file>: RecompLauncher hands over the player's ROM; KAMO keeps it and opens its menu.
     const std::string handed_rom = take_value(args, "--use-rom");
     if (!handed_rom.empty() && kamo::check_rom(std::filesystem::u8path(handed_rom)).empty())

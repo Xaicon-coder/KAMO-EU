@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.20)
 # KAMO needs no BIOS: the runtime boots the cartridge directly and services BIOS calls
 # natively. KAMO_WITH_BIOS=ON links a recompiled retail BIOS instead (development only):
 #   KAMO_BIOS_DIR        output of `gba_recompile --bios <bios> --config bios/gba_bios.toml`
-project(KAMORecomp VERSION 1.1.0 LANGUAGES C CXX)
+project(KAMORecomp VERSION 1.1.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -151,8 +151,9 @@ endif()
 # Added after the probe copies KAMO's sources: the menu belongs to the game only.
 target_sources(${KAMO_ANDROID_TARGET} PRIVATE src/kamo_frontend.cpp src/kamo_language.cpp src/kamo_language_fr.cpp
                             src/kamo_language_de.cpp src/kamo_settings.cpp src/kamo_update.cpp
-                            src/kamo_kirby.cpp src/kamo_game_menu.cpp src/kamo_gpu.cpp src/kamo_graphics.cpp
-                            src/kamo_performance.cpp src/kamo_widescreen.cpp)
+                            src/kamo_controllers.cpp src/kamo_kirby.cpp src/kamo_game_menu.cpp
+                            src/kamo_gpu.cpp src/kamo_graphics.cpp src/kamo_performance.cpp
+                            src/kamo_widescreen.cpp)
 # HQ2x-HQ4x on desktop is the separate DLL. Android uses GBARecomp's bundled target until
 # mobile HQ library packaging is separately verified.
 if(NOT ANDROID)
