@@ -67,6 +67,8 @@ See the [roadmap](docs/ROADMAP.md) for details.
 
 ## Playing
 
+KAMO-EU needs 64-bit Windows 10 or later (for macOS and Linux see [Building](#building)).
+
 1. Download the latest stable release from the
    [releases](https://github.com/Xaicon-coder/KAMO-EU/releases) page:
    `KAMO-EU-Setup-<version>.exe` (installer) or `KAMO-EU-<version>-Windows-x64.zip` (portable),

@@ -17,7 +17,7 @@ runtime used up to 0.1.x was retired in 0.2.x.
   a release.
 - [ ] A real 3–4-player match is verified between separate PCs.
 - [ ] A portable release is package-tested together with a standalone start without the launcher.
-- [ ] The final stable release is published as a full GitHub release, not a pre-release.
+- [x] The final stable release is published as a full GitHub release, not a pre-release.
 
 ## 1. The game on PC
 
@@ -133,8 +133,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
   self-hosted runner that has the ROM; written, no run has finished yet)
 - [x] Windows check on GitHub for every change: KAMO compiles around an empty game, and its package
   starts without the build tools
-- [ ] Windows build with MSYS2's UCRT64 toolchain, in place of the one MSYS2 has been retiring since
-  March 2026 (written; the real game is still to be built, tested and packaged with it)
+- [x] Windows build with MSYS2's UCRT64 toolchain, in place of the one MSYS2 has been retiring since
+  March 2026: the same recompiled code, and every test passes
 - [x] RecompLauncher support (`recomplauncher.json` in the zip)
 - [ ] RecompLauncher fixes, to be checked with the launcher itself: the menu finds its art, fonts and
   HQ filters next to KAMO.exe, and the game uses the keys and gamepad buttons kept in the data folder

@@ -8,6 +8,7 @@ This is the first stable release; specific features such as true widescreen rema
 
 You need your own dump of Kirby & The Amazing Mirror (Europe) (En,Fr,De,Es,It) (.gba,
 SHA-1 6f478a455383a2a12378f292581dfd7300300700). It is not included. No BIOS is needed.
+On Windows: 64-bit Windows 10 or later.
 
 Play
 - With the installer: it asks for your ROM once, then opens KAMO-EU.
