@@ -8,22 +8,35 @@ set -euo pipefail
 apk=${1:?usage: tools/kamo_check_android.sh <debug APK>}
 app=com.xaicon.kamoeu
 image="system-images;android-34;google_apis;x86_64"
+# avdmanager and the emulator look for virtual devices in different folders when XDG_CONFIG_HOME is set.
+work=$(mktemp -d)
+export ANDROID_AVD_HOME="$work/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 
 [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm
 sdkmanager --install emulator platform-tools "$image" > /dev/null
 echo no | avdmanager create avd --force --name kamo-check --package "$image" > /dev/null
 emulator -avd kamo-check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
-    > emulator.log 2>&1 &
+    > "$work/emulator.log" 2>&1 &
 emulator=$!
 cleanup() {
     adb emu kill > /dev/null 2>&1 || true
     kill "$emulator" 2> /dev/null || true
     wait "$emulator" 2> /dev/null || true
-    avdmanager delete avd --name kamo-check > /dev/null 2>&1 || true
+    rm -rf "$work"
 }
 trap cleanup EXIT
-timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+for _ in $(seq 150); do
+    kill -0 "$emulator" 2> /dev/null || break
+    [ "$(timeout 10 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && { booted=1; break; }
+    sleep 2
+done
+if [ "${booted:-0}" != 1 ]; then
+    echo "::error::the emulator did not start"
+    tail -n 40 "$work/emulator.log"
+    exit 1
+fi
 adb root > /dev/null   # to start the game's screen, which is not exported, without a ROM
 sleep 3
 adb wait-for-device
