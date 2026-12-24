@@ -3035,6 +3035,7 @@ void GbaPpu::render_scanline(uint32_t y,
                              , GbaDrawMemory* draw_memory
 #endif
                              ) {
+    if (y == 0) picture_skipped_ = half_rate_ && !picture_skipped_;
     pal = presentation_palette(pal);
     if (high_resolution_) {
         high_resolution_->configure(render_width(), render_height());
@@ -3076,7 +3077,7 @@ void GbaPpu::render_scanline(uint32_t y,
         state.y += pd;
     }
 
-    if (!rasterization_enabled_) return;
+    if (!rasterization_enabled_ || picture_skipped_) return;
 #if defined(GBARECOMP_NATIVE_DRAW_JOBS)
     // Capture at the existing post-affine, pre-HBlank-DMA boundary. Foreign
     // content is not hardware input and must execute its original callback path.
@@ -3208,6 +3209,7 @@ void GbaPpu::latch_framebuffer(uint16_t dispcnt,
 }
 
 void GbaPpu::mark_framebuffer_latched() {
+    if (picture_skipped_) return;  // the last drawn picture stays
 #if defined(GBARECOMP_NATIVE_DRAW_JOBS)
     if (auto frame = native_builder_.finish()) {
         native_latched_ = std::move(frame);

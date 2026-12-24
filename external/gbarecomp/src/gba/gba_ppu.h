@@ -89,6 +89,12 @@ public:
     // in a network match uses this policy; only its host mirror draws pixels.
     void set_rasterization_enabled(bool enabled);
     bool rasterization_enabled() const { return rasterization_enabled_; }
+    // KAMO: draw one frame of every two. A skipped frame keeps every PPU event and the affine
+    // state; only its pixels are not composed, and the latched picture stays the last drawn one.
+    // Host configuration, never serialized. Takes effect at the next frame's first line.
+    void set_half_rate(bool on) { half_rate_ = on; }
+    // The frame just finished was one of the skipped ones.
+    bool picture_skipped() const { return picture_skipped_; }
     // Compose a separate surface using the source's pre-scanline affine
     // registers, including HBlank DMA reloads. Does not advance either PPU.
     void render_presentation_scanline(const GbaPpu& source, uint32_t y,
@@ -242,6 +248,8 @@ private:
     HighResolutionAffineProvider high_resolution_provider_ = nullptr;
     PresentationObserver* presentation_ = nullptr; // borrowed; not serialized
     bool rasterization_enabled_ = true; // host configuration, not serialized
+    bool half_rate_ = false;            // set_half_rate: host configuration, not serialized
+    bool picture_skipped_ = false;
     // set_obj_palette_override: the banks in the mask are drawn from obj_override_ through a
     // per-scanline copy of palette RAM (host configuration, not serialized).
     const uint8_t* presentation_palette(const uint8_t* pal);

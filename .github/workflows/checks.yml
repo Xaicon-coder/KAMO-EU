@@ -110,6 +110,12 @@ jobs:
             recomp/src/kamo_language*.cpp -o "$RUNNER_TEMP/language_test"
           "$RUNNER_TEMP/language_test"
 
+      - name: Graphics levels
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Werror -Irecomp/src recomp/tests/graphics_test.cpp \
+            recomp/src/kamo_graphics.cpp -o "$RUNNER_TEMP/graphics_test"
+          "$RUNNER_TEMP/graphics_test"
+
   stub-build:
     runs-on: ubuntu-latest
     timeout-minutes: 30

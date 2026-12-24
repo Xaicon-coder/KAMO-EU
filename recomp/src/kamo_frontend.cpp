@@ -45,7 +45,9 @@
 
 #include "kamo_game.h"
 #include "kamo_gpu.h"
+#include "kamo_graphics.h"
 #include "kamo_kirby.h"
+#include "kamo_performance.h"
 #include "kamo_settings.h"
 #include "kamo_update.h"
 #include "kamo_widescreen.h"
@@ -570,7 +572,7 @@ void set_engine_auto_delay(bool on) {
 }
 
 // ---- the menu ---------------------------------------------------------------------------
-enum class Screen { Setup, Menu, Online, Create, Room, Options };
+enum class Screen { Setup, Menu, Online, Create, Room, Options, Test };
 
 struct Front {
     std::filesystem::path dir;
@@ -586,6 +588,11 @@ struct Front {
     std::string message;        // a short note under the current screen
     bool message_bad = false;
     Updater updater;
+    bool update_dismissed = false;  // "Not now" on the update bar: until KAMO opens again
+    PerformanceTest test;
+    bool first_test = false;    // a new copy: the performance test runs once, before the main menu
+    bool test_from_options = false;
+    bool test_settled = false;  // its result was taken into the settings, or waits for a button
     Texture logo;
     // The main menu's pixel art (assets/kamo/menu): title art, lower scene, the side strips that
     // fill a window wider than the art, and the button plate.
@@ -772,15 +779,16 @@ void draw_update_bar(Front& f) {
     const bool can_install = f.updater.can_self_update();
     if (!f.bar_since) f.bar_since = now;
 
-    // A newer release was found: an installed copy updates by itself.
-    if (state == S::Available && can_install && !f.auto_update) {
+    // A newer release was found: KAMO updates by itself, unless the player asked to decide.
+    if (state == S::Available && can_install && !f.auto_update && !f.settings.ask_updates) {
         f.auto_update = true;
         f.updater.download();
     }
     // Up to date, or the check failed: say so for a moment, then the bar slides away.
-    const bool settles = state == S::UpToDate || (state == S::Failed && !f.updater.download_failed());
+    const bool dismissed = state == S::Available && f.update_dismissed;
+    const bool settles = dismissed || state == S::UpToDate || (state == S::Failed && !f.updater.download_failed());
     if (!settles) f.bar_hide_at = 0;
-    else if (!f.bar_hide_at) f.bar_hide_at = now + (state == S::UpToDate ? 2200 : 4500);
+    else if (!f.bar_hide_at) f.bar_hide_at = now + (dismissed ? 0 : state == S::UpToDate ? 2200 : 4500);
     float slide = std::min(1.0f, float(now - f.bar_since) / 280.0f);
     if (f.bar_hide_at && now > f.bar_hide_at)
         slide = 1.0f - std::min(1.0f, float(now - f.bar_hide_at) / 280.0f);
@@ -818,8 +826,11 @@ void draw_update_bar(Front& f) {
         text_color = good;
         break;
     case S::Available:
-        if (can_install) {
+        if (can_install && !f.settings.ask_updates) {
             text = std::string(T("¡Versión nueva encontrada! ", "New version found! ")) + info.version;
+        } else if (can_install) {
+            text = std::string(T("Nueva versión ", "New version ")) + info.version + T(" disponible", " available");
+            action = T("Actualizar", "Update");
         } else {
             text = std::string(T("Nueva versión ", "New version ")) + info.version + T(" disponible", " available");
             action = T("Descargar", "Download");
@@ -952,6 +963,11 @@ void draw_update_bar(Front& f) {
             if (state == S::Failed) { f.bar_since = now; f.updater.retry(); }
             else if (state == S::Available && can_install) f.updater.download();
             else f.updater.open_release_page();
+        }
+        if (state == S::Available) {
+            const float later = 150;
+            ImGui::SetCursorScreenPos(ImVec2(x0 + W - 24 - bwid - 12 - later, y0 + 14));
+            if (soft_button(T("Ahora no", "Not now"), later)) f.update_dismissed = true;
         }
     }
 }
@@ -2331,6 +2347,104 @@ const ImageFilter& image_filter(const std::string& id) {
     return kImageFilters[0];
 }
 
+// Graphics levels (kamo_graphics.h) by their kamo.ini id, as Options lists them.
+struct LevelName { const char* id; const char* es; const char* en; };
+const LevelName kLevelNames[] = {
+    {"auto", "Automática", "Automatic"},
+    {"low", "Ligera", "Low"},
+    {"balanced", "Equilibrada", "Balanced"},
+    {"high", "Alta", "High"},
+    {"max", "Máxima", "Maximum"},
+    {"custom", "Personalizada", "Custom"},
+};
+
+const char* level_name(const std::string& id) {
+    for (const auto& level : kLevelNames)
+        if (id == level.id) return T(level.es, level.en);
+    return "";
+}
+
+// ---- performance test --------------------------------------------------------------------
+void begin_test(Front& f, bool from_options) {
+    f.message.clear();
+    f.test_from_options = from_options;
+    f.test_settled = false;
+    f.test.start(f.rom, f.hqx);
+    f.screen = Screen::Test;
+}
+
+void end_test(Front& f) {
+    f.test.cancel();
+    if (f.first_test) {  // done or skipped: a new copy follows "Automatic" and is not asked again
+        f.first_test = false;
+        save_settings(f.dir, f.settings);
+    }
+    f.screen = f.test_from_options ? Screen::Options : Screen::Menu;
+}
+
+void screen_test(Front& f) {
+    using S = PerformanceTest::State;
+    const S state = f.test.state();
+    if (state == S::Done && !f.test_settled) {
+        f.test_settled = true;
+        f.settings.measured_graphics = f.test.level();
+        apply_graphics(f.settings, f.hqx);  // only "Automatic" follows it at once
+        save_settings(f.dir, f.settings);
+        f.first_test = false;
+        f.entered = g_nav_input;  // the buttons changed: focus the first one
+    }
+    ImGui::Dummy(ImVec2(0, 20));
+    draw_logo(f, 360);
+    ImGui::Dummy(ImVec2(0, 16));
+    heading(T("Prueba de rendimiento", "Performance test"));
+    if (state == S::Running) {
+        centered_text(T("KAMO mide lo rápido que tu PC dibuja el juego para elegir el nivel gráfico. Tarda unos "
+                        "segundos.",
+                        "KAMO measures how fast your PC draws the game to choose the graphics level. It takes a few "
+                        "seconds."));
+        ImGui::Dummy(ImVec2(0, 16));
+        const float width = std::min(520.0f, ImGui::GetContentRegionAvail().x);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + center_x(width));
+        ImGui::ProgressBar(f.test.progress(), ImVec2(width, 26));
+        ImGui::Dummy(ImVec2(0, 16));
+        const bool skip = big_button(T("Saltar", "Skip"));
+        focus_on_enter(f);
+        if (skip || back_pressed()) end_test(f);
+        return;
+    }
+    const bool measured = state == S::Done;
+    if (measured) {
+        ImGui::PushFont(g_big_font);
+        centered_text((std::string(T("Nivel recomendado: ", "Recommended level: ")) + level_name(f.test.level())).c_str(),
+                      kGood);
+        ImGui::PopFont();
+    } else {
+        centered_text(T("La prueba no se pudo hacer. Tus ajustes no cambian.",
+                        "The test could not run. Your settings do not change."), kBad);
+    }
+    ImGui::Dummy(ImVec2(0, 6));
+    centered_text(T("Puedes cambiarlo o repetir la prueba en Opciones > Imagen.",
+                    "You can change it or run the test again in Options > Picture."));
+    ImGui::Dummy(ImVec2(0, 12));
+    bool leave = back_pressed();
+    if (measured && f.settings.graphics != "auto") {  // the player's own choice stays unless they say so
+        const bool use = big_button(T("Usar este nivel", "Use this level"));
+        focus_on_enter(f);
+        if (use) {
+            f.settings.graphics = "auto";
+            apply_graphics(f.settings, f.hqx);
+            save_settings(f.dir, f.settings);
+            leave = true;
+        }
+        if (big_button(T("Dejar mis ajustes", "Keep my settings"))) leave = true;
+    } else {
+        if (big_button(T("Continuar", "Continue"))) leave = true;
+        focus_on_enter(f);
+    }
+    if (leave) { end_test(f); return; }
+    if (big_button(T("Repetir la prueba", "Run it again"))) begin_test(f, f.test_from_options);
+}
+
 // Gamepad buttons and triggers a GBA button may use, as input.ini writes them, and their names.
 struct PadChoice { const char* source; const char* label; };
 const PadChoice kPadChoices[] = {
@@ -2510,6 +2624,33 @@ void screen_options(Front& f) {
                        "Widescreen (beta) shows more of each room; farther shows more, with smaller pixels. "
                        "Online always plays Original or Stretched."));
             }
+            {   // One choice for the two settings below (kamo_graphics.h).
+                const char* ids[std::size(kLevelNames)];
+                const char* labels[std::size(kLevelNames)];
+                const std::string automatic = std::string(level_name("auto")) + " (" +
+                                              level_name(automatic_level(f.settings, f.hqx).id) + ")";
+                int count = 0, current = 0;
+                for (const auto& name : kLevelNames) {
+                    const GraphicsLevel* level = graphics_level(name.id);
+                    if (level && !graphics_level_available(*level, f.hqx)) continue;
+                    if (f.settings.graphics == name.id) current = count;
+                    ids[count] = name.id;
+                    labels[count++] = std::strcmp(name.id, "auto") == 0 ? automatic.c_str() : T(name.es, name.en);
+                }
+                ImGui::SetNextItemWidth(320);
+                if (ImGui::Combo(T("Nivel gráfico", "Graphics level"), &current, labels, count)) {
+                    f.settings.graphics = ids[current];
+                    apply_graphics(f.settings, f.hqx);
+                    changed = true;
+                }
+                hint(T("Elige a la vez el filtro de imagen y cuántos fotogramas se dibujan. Automática sigue la prueba "
+                       "de rendimiento.",
+                       "Sets the image filter and how many frames are drawn together. Automatic follows the "
+                       "performance test."));
+                if (PerformanceTest::available() &&
+                    soft_button(T("Probar el rendimiento", "Test performance"), 260))
+                    begin_test(f, true);
+            }
             const ImageFilter* offered[std::size(kImageFilters)];
             const char* names[std::size(kImageFilters)];
             int count = 0, current = 0;
@@ -2522,10 +2663,18 @@ void screen_options(Front& f) {
             ImGui::SetNextItemWidth(320);
             if (ImGui::Combo(T("Filtro de imagen", "Image filter"), &current, names, count)) {
                 f.settings.filter = offered[current]->id;
+                f.settings.graphics = "custom";
                 changed = true;
             }
             hint(T("HQ2x-HQ4x suavizan los bordes del pixel art y usan más CPU.",
                    "HQ2x-HQ4x smooth the edges of the pixel art and use more CPU."));
+            if (ImGui::Checkbox(T("La mitad de los fotogramas", "Half the frames"), &f.settings.half_rate)) {
+                f.settings.graphics = "custom";
+                changed = true;
+            }
+            hint(T("Solo al jugar solo: dibuja uno de cada dos fotogramas, para un PC lento. El juego mantiene su "
+                   "velocidad.",
+                   "Playing alone only: draws one frame of every two, for a slow PC. The game keeps its speed."));
             {
                 const char* colors[] = {T("Vivos", "Vivid"), T("Game Boy Advance", "Game Boy Advance"),
                                         T("GBA SP (luz frontal)", "GBA SP (front light)"),
@@ -2706,6 +2855,19 @@ void screen_options(Front& f) {
             ImGui::TextUnformatted(T("Tu ROM:", "Your ROM:"));
             ImGui::TextDisabled("%s", utf8(f.rom).c_str());
             if (button(T("Cambiar ROM", "Change ROM"), 220)) pick_rom(f);
+            if (f.updater.started()) {  // this copy updates itself (Windows, without RecompLauncher)
+                ImGui::Spacing();
+                const char* choices[] = {T("Automáticas", "Install by themselves"),
+                                         T("Avisarme y decido yo", "Tell me and I decide")};
+                int choice = f.settings.ask_updates ? 1 : 0;
+                ImGui::SetNextItemWidth(choices_width(choices, int(std::size(choices))));
+                if (ImGui::Combo(T("Actualizaciones", "Updates"), &choice, choices, int(std::size(choices)))) {
+                    f.settings.ask_updates = choice == 1;
+                    changed = true;
+                }
+                hint(T("KAMO busca versiones nuevas al abrirse. Para jugar online todos necesitan la misma versión.",
+                       "KAMO looks for new versions when it opens. To play online everyone needs the same version."));
+            }
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
@@ -2802,6 +2964,14 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
 #endif
     const ImageFilter& saved_filter = image_filter(f.settings.filter);
     f.settings.filter = saved_filter.hqx && !f.hqx ? "smooth" : saved_filter.id;
+    // A new copy starts on "Automatic", with a performance test once it has its ROM. Whoever already
+    // had KAMO keeps their settings.
+    if (f.settings.first_run) {
+        f.settings.graphics = "auto";
+        f.first_test = PerformanceTest::available();
+    }
+    apply_graphics(f.settings, f.hqx);
+    if (f.settings.graphics != "auto") check_graphics(f.settings);  // its HQ filter may be missing
     load_keys(dir, f.keys);
     load_pad_buttons(f);
     if (!lan_test()) std::snprintf(f.name, sizeof(f.name), "%s", f.settings.name.c_str());
@@ -2937,6 +3107,7 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
         ImGui::SetNextWindowSize(io.DisplaySize);
         ImGui::Begin("KAMO", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
+        if (f.first_test && f.screen == Screen::Menu) begin_test(f, false);
         if (f.screen != Screen::Menu) draw_backdrop(f);
         if (f.screen != f.shown) {
             f.came_from = f.shown;
@@ -2961,6 +3132,7 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
         case Screen::Create: screen_create(f); break;
         case Screen::Room: screen_room(f); break;
         case Screen::Options: screen_options(f); break;
+        case Screen::Test: screen_test(f); break;
         }
         if (page) ImGui::EndChild();
         f.entered = false;
@@ -3021,6 +3193,7 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
         args.push_back("--view-width");
         args.push_back(std::to_string(widescreen_width(f.settings.widescreen_distance)));
     }
+    options.half_frame_rate = f.settings.half_rate && !online;
     // Alone, the game window can be reshaped only with Stretch on (online windows always can).
     options.freely_resizable_window = f.settings.stretch;
     // The image filter: --linear-filter is the runtime's, --hqx KAMO's own (main.cpp takes it).

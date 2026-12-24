@@ -2,8 +2,9 @@
 // Automatic updates from the GitHub releases of Xaicon-coder/KAMO-EU.
 //
 // Each time the menu opens it asks GitHub for the latest release in the background. When it is
-// newer than this build, KAMO updates itself, checking every download's size and SHA-256 against
-// the release first:
+// newer than this build, KAMO updates itself (or, with Options > Game > Updates on "Tell me and I
+// decide", once the player presses Update), checking every download's size and SHA-256 against the
+// release first:
 // - an installed copy downloads the release's installer, starts it silently (it replaces the
 //   installed files and opens KAMO again) and quits;
 // - a portable copy (the zip) downloads the release's zip, unpacks it next to itself, swaps its

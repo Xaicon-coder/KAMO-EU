@@ -155,6 +155,10 @@ struct RunOptions {
     // retaining the shared hotkey/menu toggle.
     bool show_fps_by_default = false;
 
+    // KAMO: draw and present one frame of every two; the game, its sound and its input keep
+    // their full speed. Single player only (a network match never reads it).
+    bool half_frame_rate = false;
+
     // Optional shared Assist Tools surface. Games opt into the menu and choose
     // its resource bounds; the implementation remains engine-owned and
     // reusable. Slot hotkeys continue to cover 1-9, while menus can reach 10.

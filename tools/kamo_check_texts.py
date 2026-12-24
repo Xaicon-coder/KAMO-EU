@@ -19,7 +19,7 @@ TABLES = {
     "German": "kamo_language_de.cpp",
 }
 # Lists in kamo_frontend.cpp whose rows end in the Spanish and the English text: T(row.es, row.en).
-MENU_LISTS = ("kColorChoices", "kImageFilters", "kGpus", "shortcuts")
+MENU_LISTS = ("kColorChoices", "kImageFilters", "kLevelNames", "kGpus", "shortcuts")
 SAME_EVERYWHERE = re.compile(r"HQ[234]x")
 
 

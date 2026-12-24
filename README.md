@@ -99,7 +99,14 @@ F1 / R3) chooses how the picture fills it:
   at the screen's edges. Single player only (online plays Original), and menus, maps, cutscenes
   and narrow rooms keep black bars.
 
+**Graphics level.** **Options > Picture** also has one choice for how much work the picture is:
+**Low** (half the frames, for a slow PC), **Balanced** (sharp pixels), **High** (HQ2x), **Maximum**
+(HQ4x), or **Automatic**, which follows a performance test. On Windows a new copy of KAMO runs that
+test once, for a few seconds, after you choose your ROM; you can skip it, or run it again from the
+same page. A copy you already play keeps your settings (**Custom**).
+
 **Picture.** **Options > Picture**, also in the in-game menu:
+- **Half the frames** (single player): draws one frame of every two; the game keeps its speed.
 - **Image filter:** Sharp pixels (the original look), Smooth, or HQ2x, HQ3x and HQ4x, which
   round off the edges of the pixel art and use more CPU.
 - **Screen colors:** Vivid (the game's colors as they are), or those of a Game Boy Advance or
@@ -108,6 +115,9 @@ F1 / R3) chooses how the picture fills it:
 
 Online, each player picks their own. Options has the same three groups as the in-game menu
 (F1 / R3): Display (window, full screen, FPS), Picture and Sound (volume, enhanced audio).
+
+**Updates.** On Windows KAMO looks for a new version when it opens and installs it by itself, or, with
+**Options > Game > Updates** on **Tell me and I decide**, waits for you to press **Update**.
 
 **Graphics card.** The processor draws the game; the graphics card only scales the picture to the
 window. On a PC with two (most gaming laptops) KAMO asks for the dedicated one. **Options >
