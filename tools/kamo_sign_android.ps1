@@ -1,4 +1,4 @@
-# Signs KAMO's Android app for a release: build the APK first (android/README.md), then run this.
+﻿# Signs KAMO's Android app for a release: build the APK first (android/README.md), then run this.
 # The player's phone accepts an update only when it is signed with the same key as the copy it has, so
 # every public APK needs the same key. The first run creates it. The password is typed in a window:
 # it is not shown, logged or written to a file, and Gradle never gets it.

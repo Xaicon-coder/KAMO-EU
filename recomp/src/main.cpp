@@ -359,6 +359,7 @@ int kamo_main(int argc, char** argv) {
     options.netplay = netplay;
 
     if (menu && !netplay->enabled && !kamo::run_frontend(args, options, dir, app_dir)) return 0;
+    if (netplay->enabled) kamo::prepare_online_controllers();
 
     // --hqx 2|3|4: the HQx image filter (Options > Display and sound passes it). The runtime does
     // not know the flag, so KAMO takes it out. It only changes the picture this PC presents, after
