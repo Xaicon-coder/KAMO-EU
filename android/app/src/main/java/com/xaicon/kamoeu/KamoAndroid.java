@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.net.ConnectivityManager;
 import android.os.Build;
+import android.util.Log;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -63,6 +64,7 @@ public final class KamoAndroid {
             download.length = connection.getContentLengthLong();
             download.input = connection.getInputStream();
         } catch (IOException | RuntimeException offline) {
+            Log.w("KAMO", "cannot open " + url, offline);
             download.error = "no connection";
         }
         return download;

@@ -18,6 +18,7 @@ PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOM
 sdkmanager --install emulator platform-tools "$image" > /dev/null
 echo no | avdmanager create avd --force --name kamo-check --package "$image" > /dev/null
 emulator -avd kamo-check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+    -dns-server 8.8.8.8,1.1.1.1 \
     > "$work/emulator.log" 2>&1 &
 emulator=$!
 cleanup() {
@@ -45,14 +46,25 @@ in_app() { adb shell run-as "$app" "$@"; }
 fail() {
     echo "::error::$1"
     in_app cat files/android-runtime.log || true
-    adb logcat -d -t 60 '*:S' SDL:V AndroidRuntime:E System.err:W libc:F linker:F DEBUG:F || true
+    adb logcat -d -t 60 '*:S' SDL:V KAMO:V AndroidRuntime:E System.err:W libc:F linker:F DEBUG:F || true
     exit 1
 }
 
 adb install -r "$apk" > /dev/null
 adb logcat -c
-# GitHub's limit for one address (403, 429) counts as its answer: its own machines share theirs. The
-# emulator's network may come up after its screen, so the app gets three starts.
+# The emulator's own network comes up after its screen, and sometimes only once its Wi-Fi restarts.
+online() { timeout 20 adb shell 'echo | nc -w 8 api.github.com 443' > /dev/null 2>&1; }
+for i in $(seq 24); do
+    online && { network=1; break; }
+    [ $((i % 8)) = 0 ] && adb shell 'svc wifi disable; sleep 2; svc wifi enable'
+    sleep 5
+done
+if [ "${network:-0}" != 1 ]; then
+    adb shell 'ip route; ping -c 1 -W 5 8.8.8.8; ping -c 1 -W 5 api.github.com' || true
+    fail "the emulator itself has no network"
+fi
+
+# GitHub's limit for one address (403, 429) counts as its answer: its own machines share theirs.
 for _ in 1 2 3; do
     adb shell am start -W -n "$app/org.gbarecomp.GbaGameActivity" > /dev/null
     for _ in $(seq 15); do
