@@ -80,6 +80,11 @@ jobs:
           ./tools/kamo_package.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Start the package without the build tools
+        run: |
+          ./tools/kamo_check_package.ps1 -Zip "dist/KAMO-EU-${{ steps.info.outputs.version }}-Windows-x64.zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Publish
         run: |
           $ErrorActionPreference = "Stop"

@@ -28,6 +28,7 @@
 #endif
 
 #include <SDL_hints.h>  // not SDL.h, which renames main()
+#include <SDL_version.h>
 
 #include "hq2x_filter.h"
 #include "kamo_frontend.h"
@@ -248,6 +249,33 @@ void migrate_player_data(const std::filesystem::path& old_dir, const std::filesy
     }
 }
 
+// --check: whether this copy of KAMO is complete. Opens no window and writes no file; needs no ROM.
+// Getting here already means that every DLL KAMO.exe imports was found. tools/kamo_check_package.ps1
+// runs it on the packaged KAMO.
+int check_copy(const std::filesystem::path& app_dir) {
+    int missing = 0;
+    const auto report = [&missing](bool ok, const std::string& what) {
+        std::printf("%s %s\n", ok ? "ok     " : "MISSING", what.c_str());
+        if (!ok) ++missing;
+    };
+    std::printf("KAMO %s\n", KAMO_VERSION);
+    SDL_version sdl{};
+    SDL_GetVersion(&sdl);
+    report(sdl.major == 2, "SDL " + std::to_string(sdl.major) + "." + std::to_string(sdl.minor) + "." +
+                               std::to_string(sdl.patch));
+    std::uint8_t black[3 * 3 * 3] = {};
+    report(gbarecomp::Hq2xFilter().apply(black, 3, 3, 2), "HQ2x-HQ4x filter library");
+    for (const char* file : {"fonts/LatoLatin-Regular.ttf", "fonts/LatoLatin-Bold.ttf", "kamo/logo.png",
+                             "kamo/icon.png", "kamo/menu/hero.png", "kamo/menu/scene.png", "kamo/menu/button.png",
+                             "kamo/menu/wing-left.png", "kamo/menu/wing-right.png",
+                             "kamo/menu/game-menu-theme.ini"}) {
+        std::error_code ec;
+        const auto size = std::filesystem::file_size(app_dir / "assets" / file, ec);
+        report(!ec && size > 0, std::string("assets/") + file);
+    }
+    return missing ? 1 : 0;
+}
+
 int kamo_main(int argc, char** argv) {
 #if defined(_WIN32)
     attach_parent_console();
@@ -269,6 +297,7 @@ int kamo_main(int argc, char** argv) {
 #endif
     // Where KAMO's own files are (assets, libraries, uninstaller)...
     const auto app_dir = gbarecomp::player_config_directory(options, argv[0]);
+    if (argc == 2 && std::strcmp(argv[1], "--check") == 0) return check_copy(app_dir);
     // ...and where the player's are: the same folder, unless RecompLauncher gives another.
     auto dir = app_dir;
     if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data) {
