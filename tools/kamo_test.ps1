@@ -73,6 +73,15 @@ foreach ($n in 2, 4) {
     Report "link$n" ($LASTEXITCODE -eq 0 -and -not $problem) "exit=$LASTEXITCODE $problem (screens: $OutDir\link$n-seat*.ppm)"
 }
 
+# Four consoles wait on the game's menus, each on another page, where the game keeps looking for
+# other consoles. Matches used to stop there.
+if (Want "menus") {
+    $log = "$OutDir\menus.log"
+    & $probe $rom $bios cold "$OutDir\menus" 4 4200 "$root\tools\kamo_test_inputs\menus.inputs" *> $log
+    $problem = First-Problem $log
+    Report "menus" ($LASTEXITCODE -eq 0 -and -not $problem) "exit=$LASTEXITCODE $problem (screens: $OutDir\menus-seat*.ppm)"
+}
+
 # Four consoles open each multiplayer sub-game (Speed Eaters, Crackity Hack, Kirby Wave Ride)
 # from the Sub-Games menu and play it with scripted input. A missed function fails the run.
 if (Want "subgames") {

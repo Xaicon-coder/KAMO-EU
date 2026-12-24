@@ -76,6 +76,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
   performance test that chooses one the first time a new copy starts (Windows and Android; to be
   checked on a slow PC and on a phone)
 - [x] The three multiplayer sub-games with four consoles (test `subgames`)
+- [x] Every function the ROM points to is recompiled (`tools/kamo_find_functions.py`, 1.2.0): matches
+  stopped at the 500 or so that were not, for example on the game's menus (test `menus`)
 - [ ] Coverage of the whole game, including bosses
 - [ ] Full single-player playthrough without issues
 

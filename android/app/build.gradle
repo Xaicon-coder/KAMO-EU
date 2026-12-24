@@ -23,8 +23,8 @@ tasks.register('stageKamoImages', Sync) {
 ext.gbaGame = [
     applicationId: 'com.xaicon.kamoeu',
     namespace: 'com.xaicon.kamoeu',
-    versionCode: 111,
-    versionName: '1.1.1',
+    versionCode: 120,
+    versionName: '1.2.0',
     title: 'KAMO-EU',
     romLabel: 'Kirby & The Amazing Mirror Europe (B8KP)',
     romSha1: '6f478a455383a2a12378f292581dfd7300300700',

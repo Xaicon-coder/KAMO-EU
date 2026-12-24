@@ -27,10 +27,17 @@ differ. Raise `versionCode` too: Android installs no update with a lower one.
 
 KAMO updates itself on Android only from a release asset named `KAMO-EU-<version>-Android.apk`, and
 Android accepts it only if it is signed with the same key as the copy on the phone. So every public APK
-needs the same release key, from the first one on. Keep the key and its password safe and out of the
-repository; `gbarecomp-app.gradle` lists where the build looks for them (for example the git-ignored
-`signing.local.properties`). Without one the build signs with this computer's debug key: do not publish
-that APK.
+needs the same release key, from the first one on. `assembleRelease` signs with this computer's debug
+key: do not publish that APK. Sign it for the release from the repository's folder:
+
+```powershell
+tools\kamo_sign_android.ps1
+```
+
+It asks for the key's password in a window, never on the command line, and writes
+`dist\KAMO-EU-<version>-Android.apk`. The first run creates the key, in
+`Documents\KAMO-Android-key`. Keep a copy of that file and its password somewhere safe and never in the
+repository: if either is lost, no copy of KAMO already installed can be updated.
 
 ## Compile check without a ROM
 

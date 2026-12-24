@@ -64,6 +64,7 @@ On Linux and macOS: `tools/kamo_test.sh` (`--only boot,link4`).
 |---|---|
 | `boot` | The game boots headless through recompiled code |
 | `link2`, `link4` | 2 and 4 linked consoles reach co-op with scripted input |
+| `menus` | Four consoles wait on different pages of the game's menus |
 | `net-delay`, `net-rollback` | Two networked peers with 40 ms latency end with identical state |
 | `subgames` | Four consoles play each multiplayer sub-game |
 | `peers4` | Four real `KAMO.exe` peers over loopback save identical paired archives |
