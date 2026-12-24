@@ -132,8 +132,7 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [x] European (B8KP) port: EU ROM recompiled with zero dispatch misses, tests pass, widescreen hooks remapped to EU addresses
 - [x] Windows build: installer and zip on GitHub Releases
 - [x] Automatic updates, checked and verified each time the menu opens: installed copies run the installer, portable copies swap their own files
-- [ ] The player chooses whether updates install by themselves or wait for their OK (Options > Game;
-  to be checked with the next release)
+- [x] The player chooses whether updates install by themselves or wait for their OK (Options > Game)
 - [ ] Automatic Windows release from a version tag (`.github/workflows/release.yml`, on a
   self-hosted runner that has the ROM; written, no run has finished yet)
 - [x] Windows check on GitHub for every change: KAMO compiles around an empty game, and its package
