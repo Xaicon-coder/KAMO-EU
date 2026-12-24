@@ -62,6 +62,10 @@ const std::unordered_map<std::string, const char*>& spanish_texts() {
         {"HQ2x-HQ4x round off the edges of the pixel art and use more CPU.",
          "HQ2x-HQ4x redondean los bordes del pixel art y usan más CPU."},
         {"Sharp pixels", "Píxeles nítidos"},
+        {"Half the frames", "La mitad de los fotogramas"},
+        {"Draws one frame of every two, for a slow PC. The game keeps its speed; movement looks less smooth.",
+         "Dibuja uno de cada dos fotogramas, para un PC lento. El juego mantiene su velocidad; el movimiento "
+         "se ve menos fluido."},
         {"Picture", "Imagen"},
         {"Screen colors", "Colores de pantalla"},
         {"Vivid", "Vivos"},
@@ -318,6 +322,10 @@ void menu_changed(const char* key, int value) {
     else if (std::strcmp(key, "display.image_filter") == 0) {
         static const char* const ids[] = {"nearest", "smooth", "hq2x", "hq3x", "hq4x"};
         s.filter = ids[std::clamp(value, 0, 4)];
+        s.graphics = "custom";
+    } else if (std::strcmp(key, "display.half_rate") == 0) {
+        s.half_rate = value != 0;
+        s.graphics = "custom";
     } else {
         return;
     }

@@ -76,6 +76,7 @@
 #define KAMO_UI_KEY_VIEW         "display.view"  // Original, Stretched, then the widescreen distances
 #define KAMO_UI_KEY_COLORS       "display.colors"     // color_lut ScreenKind 0-3
 #define KAMO_UI_KEY_SCANLINES    "display.scanlines"  // off, light, medium, strong
+#define KAMO_UI_KEY_HALF_RATE    "display.half_rate"  // one frame of every two
 static constexpr int kKamoScanlineStrengths[] = {0, 25, 45, 65};
 // Off, then KAMO's view distances (recomp/src/kamo_widescreen.h, kWidescreenDistances).
 static constexpr int kKamoViewWidths[] = {240, 284, 320, 356, 384};
@@ -300,6 +301,7 @@ struct RuntimeUiContext {
 #if defined(KAMO_BACK_TO_MENU)
     int kamo_view_width = 240;     // the True widescreen row's width
     bool kamo_view_dirty = false;  // applied at the next present
+    bool* half_frame_rate = nullptr;
 #endif
     // Menu-driven state slots, drained by the main loop alongside the
     // equivalent hotkeys so both paths share one implementation.
@@ -334,6 +336,7 @@ int runtime_ui_get(void* opaque, const RecompRuntimeUiItem* item, int* out) {
         for (int i = 0; i < int(std::size(kKamoViewWidths)); ++i)
             if (kKamoViewWidths[i] == c->kamo_view_width) *out = i;
     }
+    else if (std::strcmp(item->key, KAMO_UI_KEY_HALF_RATE) == 0 && c->half_frame_rate) *out = *c->half_frame_rate;
     else if (std::strcmp(item->key, KAMO_UI_KEY_COLORS) == 0) *out = c->window->screen_colors();
     else if (std::strcmp(item->key, KAMO_UI_KEY_SCANLINES) == 0) {
         *out = 0;
@@ -389,6 +392,10 @@ int runtime_ui_set_value(void* opaque, const RecompRuntimeUiItem* item, int valu
     if (std::strcmp(item->key, KAMO_UI_KEY_WIDESCREEN) == 0) {
         c->kamo_view_width = kKamoViewWidths[std::clamp(value, 0, int(std::size(kKamoViewWidths)) - 1)];
         c->kamo_view_dirty = true;
+        return 1;
+    }
+    if (std::strcmp(item->key, KAMO_UI_KEY_HALF_RATE) == 0 && c->half_frame_rate) {
+        *c->half_frame_rate = value != 0;
         return 1;
     }
     if (std::strcmp(item->key, KAMO_UI_KEY_COLORS) == 0) {
@@ -2043,9 +2050,13 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
     bool resize_view_enabled =
         args.resize_view && opts.resize_driven_view &&
         opts.max_resize_view_width > 240 && args.window;
+    bool half_frame_rate = opts.half_frame_rate;  // KAMO: the in-game menu switches it live
 #if defined(GBARECOMP_RUNTIME_UI)
     RuntimeUiContext runtime_ui_context;
     runtime_ui_context.opts = &opts;
+#if defined(KAMO_BACK_TO_MENU)
+    runtime_ui_context.half_frame_rate = &half_frame_rate;
+#endif
     if (opts.high_resolution_affine_provider)
         runtime_ui_context.internal_resolution = &args.internal_resolution;
     runtime_ui_context.view_mode = resize_view_enabled
@@ -3702,6 +3713,12 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
                 RECOMP_RUNTIME_UI_CHOICE, 0, 3, 1, scanline_choices, 4, nullptr};
             runtime_ui_extras.push_back(opts.max_view_width > 240 ? view_item : view_item_native);
             runtime_ui_extras.push_back(filter_item);
+            static const RecompRuntimeUiItem half_rate_item{
+                KAMO_UI_KEY_HALF_RATE, "Graphics", "Half the frames",
+                "Draws one frame of every two, for a slow PC. The game keeps its speed; "
+                "movement looks less smooth.",
+                RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr};
+            runtime_ui_extras.push_back(half_rate_item);
             runtime_ui_extras.push_back(colors_item);
             runtime_ui_extras.push_back(scanlines_kamo_item);
         }
@@ -4884,7 +4901,10 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
                 const bool present_frame = !fast_forward_active ||
                     (frame % static_cast<uint64_t>(
                          fast_forward_multiplier) == 0);
-                if (present_frame) {
+                // KAMO: at half rate a skipped frame is paced like any other, but not shown.
+                const bool show_frame = present_frame && !ppu.picture_skipped();
+                ppu.set_half_rate(half_frame_rate && !fast_forward_active);
+                if (show_frame) {
                     const bool view_changed = sync_resize_driven_view();
                     if (ppu.has_latched_framebuffer() && !view_changed) {
 #if defined(GBARECOMP_NATIVE_DRAW_JOBS)
@@ -4899,7 +4919,7 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
                     }
                 }
                 if (phase_active) fp_t1 = FramePhaseRing::now_ns();
-                if (present_frame) present_live_frame();
+                if (show_frame) present_live_frame();
                 if (phase_active) fp_t2 = FramePhaseRing::now_ns();
                 drain_host_audio();
                 // Windowed present-in-place stays inside one step_once() for
@@ -4926,13 +4946,13 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
                 // skip). The pacer throttles all of them.
                 const uint64_t banked_frames = frame - last_presented_frame;
                 last_presented_frame = frame;
-                if (present_frame) {
+                if (show_frame) {
                     ++frames_presented;
                     if ((args.frames >= 0 && frames_presented >= args.frames) ||
                         gbarecomp::capture::should_exit())
                         host_quit = true;
-                    if (pacer) pacer->wait_for_next_frame(banked_frames);
                 }
+                if (present_frame && pacer) pacer->wait_for_next_frame(banked_frames);
                 if (phase_active) {
                     frame_phase.record(frame, fp_t0, fp_t1, fp_t2, fp_t3,
                                        fp_t4, FramePhaseRing::now_ns());
@@ -5327,7 +5347,10 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
                 const bool present_frame = !fast_forward_active ||
                     (frame % static_cast<uint64_t>(
                          fast_forward_multiplier) == 0);
-                if (present_frame) {
+                // KAMO: at half rate a skipped frame is paced like any other, but not shown.
+                const bool show_frame = present_frame && !ppu.picture_skipped();
+                ppu.set_half_rate(half_frame_rate && !fast_forward_active);
+                if (show_frame) {
                     const bool view_changed = sync_resize_driven_view();
                     if (ppu.has_latched_framebuffer() && !view_changed) {
 #if defined(GBARECOMP_NATIVE_DRAW_JOBS)
@@ -5342,7 +5365,7 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
                     }
                 }
                 if (phase_active) fp_t1 = FramePhaseRing::now_ns();
-                if (present_frame) present_live_frame();
+                if (show_frame) present_live_frame();
                 // Framedump (capture runs only) is attributed to present_us.
                 if (framedump_dir && frame >= framedump_start &&
                     framedump_written < framedump_max) {
@@ -5368,7 +5391,7 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
                 dispatches_since_pump = 0;
                 const uint64_t banked_frames = frame - last_presented_frame;
                 last_presented_frame = frame;
-                if (present_frame) {
+                if (show_frame) {
                     ++frames_presented;
                     if ((args.frames >= 0 && frames_presented >= args.frames) ||
                         gbarecomp::capture::should_exit()) {
@@ -5377,8 +5400,8 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
                     // Normal play presents/paces every frame. Fast-forward
                     // runs N guest frames per one paced host presentation,
                     // making its selected multiplier independent of monitor Hz.
-                    if (pacer) pacer->wait_for_next_frame(banked_frames);
                 }
+                if (present_frame && pacer) pacer->wait_for_next_frame(banked_frames);
                 if (phase_active) {
                     frame_phase.record(frame, fp_t0, fp_t1, fp_t2, fp_t3,
                                        fp_t4, FramePhaseRing::now_ns());

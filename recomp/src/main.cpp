@@ -35,6 +35,7 @@
 #include "kamo_game.h"
 #include "kamo_game_menu.h"
 #include "kamo_gpu.h"
+#include "kamo_performance.h"
 #include "kamo_settings.h"
 #include "kamo_update.h"
 #include "kamo_widescreen.h"
@@ -323,6 +324,10 @@ int kamo_main(int argc, char** argv) {
     auto netplay = kamo::make_netplay_launch();
     std::vector<std::string> args(argv, argv + argc);
     const bool menu_child = take_flag(args, kMenuChild);
+    // The performance test's own run of the game (kamo_performance.h): unseen, unheard, and away
+    // from the player's saves.
+    const bool performance_run = take_flag(args, kamo::kPerformanceTestFlag);
+    if (performance_run) kamo::prepare_performance_run();
     // --use-rom <file>: RecompLauncher hands over the player's ROM; KAMO keeps it and opens its menu.
     const std::string handed_rom = take_value(args, "--use-rom");
     if (!handed_rom.empty() && kamo::check_rom(std::filesystem::u8path(handed_rom)).empty())
@@ -383,7 +388,7 @@ int kamo_main(int argc, char** argv) {
     args.emplace_back();
 #endif
 
-    use_saves_folder(args, dir);
+    if (!performance_run) use_saves_folder(args, dir);
     // The runtime's own default is full volume, which is very loud: without --volume (started
     // without the menu) use the player's setting, 10% unless they changed it.
     if (std::find(args.begin(), args.end(), "--volume") == args.end()) {

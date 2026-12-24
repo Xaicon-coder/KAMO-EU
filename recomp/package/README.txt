@@ -35,15 +35,19 @@ Play
   in the "saves" folder next to KAMO.exe; uninstalling asks whether to delete them.
 - Options (the same groups as the in-game menu, F1 / R3):
   - Display: language (English, Spanish, Italian, French, German), window size, full screen (windowed, borderless, exclusive), FPS.
-  - Picture: original, stretched to 16:9, or widescreen at four distances (beta, single
-    player); image filter (sharp pixels, smooth, HQ2x-HQ4x); screen colors (vivid, GBA,
-    GBA SP); scanlines.
+  - Picture: graphics level (automatic, low, balanced, high, maximum); original, stretched to
+    16:9, or widescreen at four distances (beta, single player); image filter (sharp pixels,
+    smooth, HQ2x-HQ4x); half the frames, for a slow PC (single player); screen colors (vivid,
+    GBA, GBA SP); scanlines.
   - Sound: volume (10% at first), enhanced audio.
-  - Also: keyboard keys and online input delay.
+  - Also: keyboard keys, online input delay and updates.
+- On Windows a new copy tests your PC's speed for a few seconds after you choose the ROM, to pick
+  the graphics level. You can skip it, or run it again in Options > Picture.
 - Online problems: netplay\online.log and netplay\crash.log say what went wrong.
 
 Updates
-- KAMO checks for a new version when it opens and offers to update itself (Windows).
+- KAMO checks for a new version when it opens and updates itself (Windows). To be asked first,
+  set Options > Game > Updates to "Tell me and I decide".
   On macOS and Linux it does not check: download new versions from
   https://github.com/Xaicon-coder/KAMO-EU/releases
   Everyone in an online room needs the same version.

@@ -70,6 +70,9 @@ runtime used up to 0.1.x was retired in 0.2.x.
   on-screen keyboard when reached with a gamepad; a `gamecontrollerdb.txt` next to KAMO.exe adds
   mappings for unusual controllers. Built and checked with the keyboard standing in for a gamepad;
   still to be checked with a real gamepad
+- [ ] Graphics levels (Options > Picture), from half the frames for a slow PC to HQ4x, and a short
+  performance test that chooses one the first time a new copy starts (Windows; to be checked on a
+  slow PC)
 - [x] The three multiplayer sub-games with four consoles (test `subgames`)
 - [ ] Coverage of the whole game, including bosses
 - [ ] Full single-player playthrough without issues
@@ -129,6 +132,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [x] European (B8KP) port: EU ROM recompiled with zero dispatch misses, tests pass, widescreen hooks remapped to EU addresses
 - [x] Windows build: installer and zip on GitHub Releases
 - [x] Automatic updates, checked and verified each time the menu opens: installed copies run the installer, portable copies swap their own files
+- [ ] The player chooses whether updates install by themselves or wait for their OK (Options > Game;
+  to be checked with the next release)
 - [ ] Automatic Windows release from a version tag (`.github/workflows/release.yml`, on a
   self-hosted runner that has the ROM; written, no run has finished yet)
 - [x] Windows check on GitHub for every change: KAMO compiles around an empty game, and its package

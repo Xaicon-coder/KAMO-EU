@@ -28,6 +28,12 @@ struct Settings {
     int widescreen_distance = 0;  // index into kWidescreenDistances: 0 nearest, higher shows more
     int volume = 10;           // 0..100; low by default, the game is loud
     std::string filter = "nearest";  // image filter: nearest, smooth, hq2x, hq3x or hq4x
+    bool half_rate = false;    // alone: draw one frame of every two, for a slow PC
+    // The graphics level that set `filter` and `half_rate` (kamo_graphics.h): auto, low, balanced,
+    // high, max or custom. A kamo.ini from before the levels reads as custom: nothing changes in it.
+    std::string graphics = "custom";
+    std::string measured_graphics;  // the level the performance test chose; empty = never run
+    bool ask_updates = false;  // a new version waits for the player's OK instead of installing itself
     std::string gpu = "auto";  // graphics device: auto, integrated or software (kamo_gpu.h)
     int input_delay = 0;      // online input delay in frames; 0 = automatic from the ping
     std::string kirby_color;   // online: this player's Kirby colour, "RRGGBB"; empty = original
@@ -35,6 +41,7 @@ struct Settings {
     bool copy_online_progress = true;  // online: a saved match's progress goes to the single-player save
     bool lan = false;          // Play online opens on LAN / Direct IP rooms
     std::string lan_host;      // the last LAN / Direct IP address joined, "ip:port"
+    bool first_run = false;    // never saved: KAMO has not written a kamo.ini nor played here yet
 };
 
 Settings load_settings(const std::filesystem::path& dir);

@@ -13,6 +13,7 @@
 
 #include "kamo_game.h"
 #include "kamo_gpu.h"
+#include "kamo_graphics.h"
 #include "kamo_language.h"
 #include "sha1.h"
 
@@ -74,6 +75,9 @@ void store_lines(const std::filesystem::path& path, const std::vector<std::strin
 
 Settings load_settings(const std::filesystem::path& dir) {
     Settings s;
+    // RecompLauncher may have made a kamo.ini with a few keys; only KAMO writes `filter`.
+    std::error_code ec;
+    s.first_run = !std::filesystem::exists(dir / "saves", ec);
     std::ifstream in(dir / "kamo.ini");
     std::string line;
     while (std::getline(in, line)) {
@@ -92,7 +96,11 @@ Settings load_settings(const std::filesystem::path& dir) {
         else if (key == "widescreen_beta") s.widescreen = value == "1";
         else if (key == "widescreen_distance") s.widescreen_distance = std::clamp(to_int(value, 0), 0, 3);
         else if (key == "volume") s.volume = std::clamp(to_int(value, 10), 0, 100);
-        else if (key == "filter") s.filter = value;  // the menu checks it (kImageFilters)
+        else if (key == "filter") { s.filter = value; s.first_run = false; }  // the menu checks it (kImageFilters)
+        else if (key == "half_rate") s.half_rate = value == "1";
+        else if (key == "graphics") s.graphics = value;
+        else if (key == "measured_graphics") s.measured_graphics = graphics_level(value) ? value : "";
+        else if (key == "ask_updates") s.ask_updates = value == "1";
         else if (key == "gpu") s.gpu = gpu_choice(value);
         else if (key == "input_delay") s.input_delay = std::clamp(to_int(value, 0), 0, 10);
         else if (key == "kirby_color") s.kirby_color = value.size() == 6 ? value : "";
@@ -103,6 +111,7 @@ Settings load_settings(const std::filesystem::path& dir) {
     }
     // The menu offers one picture choice: older files could have both on, and widescreen wins.
     if (s.widescreen) s.stretch = false;
+    check_graphics(s);
     return s;
 }
 
@@ -122,6 +131,10 @@ void save_settings(const std::filesystem::path& dir, const Settings& s) {
         << "widescreen_distance = " << s.widescreen_distance << "\n"
         << "volume = " << s.volume << "\n"
         << "filter = " << s.filter << "\n"
+        << "half_rate = " << (s.half_rate ? 1 : 0) << "\n"
+        << "graphics = " << s.graphics << "\n"
+        << "measured_graphics = " << s.measured_graphics << "\n"
+        << "ask_updates = " << (s.ask_updates ? 1 : 0) << "\n"
         << "gpu = " << s.gpu << "\n"
         << "input_delay = " << s.input_delay << "\n"
         << "kirby_color = " << s.kirby_color << "\n"
