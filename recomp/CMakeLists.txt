@@ -157,7 +157,7 @@ if(ANDROID)
     target_sources(main PRIVATE src/kamo_android.cpp)
     # The performance test's program: named and placed like a library, the only files Android both
     # unpacks from an APK and lets the app run. It loads libmain.so itself.
-    add_executable(kamo_performance src/kamo_performance_android.cpp)
+    add_executable(kamo_performance src/kamo_performance_android.c)
     target_link_libraries(kamo_performance PRIVATE dl)
     set_target_properties(kamo_performance PROPERTIES OUTPUT_NAME libkamo_performance SUFFIX .so
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")

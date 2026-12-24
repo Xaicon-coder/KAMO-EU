@@ -218,7 +218,7 @@ std::filesystem::path library_folder() {
 }
 
 // The app's process cannot start itself again, so a small program in the app loads the same
-// libmain.so (kamo_performance_android.cpp). It has no Java and no window: the game runs headless,
+// libmain.so (kamo_performance_android.c). It has no Java and no window: the game runs headless,
 // where every frame is still drawn, and only its last scaling to the screen, the GPU's work, is
 // left out. There are no HQ filters to measure here.
 Run run_game_once(const std::filesystem::path& rom, const std::filesystem::path& folder, int, double limit_ms,

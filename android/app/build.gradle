@@ -71,7 +71,7 @@ android.sourceSets.main.java.srcDir 'src/main/java'
 androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     variant.sources.manifests.addStaticManifestFile('src/kamo/AndroidManifest.xml')
 }
-// The performance test's program (recomp/src/kamo_performance_android.cpp).
+// The performance test's program (recomp/src/kamo_performance_android.c).
 android.defaultConfig.externalNativeBuild.cmake.targets 'kamo_performance'
 
 tasks.named('stageGbarecompPayload').configure { dependsOn('stageKamoImages') }

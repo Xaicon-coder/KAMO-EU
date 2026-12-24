@@ -454,7 +454,7 @@ extern "C" int SDL_main(int argc, char** argv) {
     return gbarecomp::mobile_run_with_stack(kamo_main, int(args.size()), list.data());
 }
 
-// The performance test's program (kamo_performance_android.cpp) starts the game here: in its own
+// The performance test's program (kamo_performance_android.c) starts the game here: in its own
 // process, in the folder the test made for it, with neither SDL's activity nor Java.
 extern "C" __attribute__((visibility("default"))) int kamo_performance_main(int argc, char** argv) {
     return gbarecomp::mobile_run_with_stack(kamo_main, argc, argv);

@@ -3,7 +3,7 @@
 // (--performance-test, main.cpp) for the game's first seconds as fast as it can, with no window and
 // no sound, first with the plain picture and then with the HQ filters, and stops as soon as a run
 // is too slow. It never touches the player's saves. Windows and Android; on Android the game runs
-// without its window from a small program in the app (kamo_performance_android.cpp).
+// without its window from a small program in the app (kamo_performance_android.c).
 
 #include <atomic>
 #include <filesystem>
