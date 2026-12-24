@@ -2,7 +2,7 @@
 # here: that needs the ROM, and the ROM never leaves a player's PC. So this checks what can be
 # checked without it: the repository holds no game content, every patch still applies to the
 # vendored copy it targets, the tool scripts parse, the menu's texts are translated, and KAMO's own
-# code compiles, links and packages around an empty game on Linux and Windows (a "stub" build). On
+# code compiles, links and packages around an empty game on Linux, Android and Windows (a "stub" build). On
 # Windows the package is also started as on a player's PC, without the build tools' DLLs.
 # Contributors still run tools/kamo_test.ps1 on their own PC with their own ROM.
 name: Checks
@@ -116,6 +116,19 @@ jobs:
             recomp/src/kamo_graphics.cpp -o "$RUNNER_TEMP/graphics_test"
           "$RUNNER_TEMP/graphics_test"
 
+      - name: Reading a release
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Werror -Irecomp/src recomp/tests/update_test.cpp \
+            recomp/src/kamo_update.cpp -pthread -o "$RUNNER_TEMP/update_test"
+          "$RUNNER_TEMP/update_test"
+
+      - name: Running the performance test's game
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Werror -Irecomp/src recomp/tests/performance_test.cpp \
+            recomp/src/kamo_performance.cpp recomp/src/kamo_graphics.cpp recomp/src/kamo_update.cpp \
+            -pthread -o "$RUNNER_TEMP/performance_test"
+          "$RUNNER_TEMP/performance_test"
+
   stub-build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -132,6 +145,40 @@ jobs:
 
       - name: Package it
         run: tools/kamo_package.sh --build-dir build-stub --allow-stub
+
+  # The Android app around an empty game, then on an emulator: its menu opens and asks GitHub for the
+  # latest release, and the performance test's program loads the game's library.
+  android-stub-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the app without a ROM
+        run: |
+          mkdir -p "$RUNNER_TEMP/stub"
+          cp external/gbarecomp/tools/bios_smoke/dispatch_stub.cpp "$RUNNER_TEMP/stub/dispatch_table.cpp"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.30.3" > /dev/null
+          cd android
+          JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew --no-daemon assembleDebug \
+            -PkamoGenerated="$RUNNER_TEMP/stub" -PgbaNativeJobs=4
+
+      - name: What the app holds
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$apk" > "$RUNNER_TEMP/files.txt"
+          for abi in arm64-v8a x86_64; do
+            for lib in libmain.so libSDL2.so libc++_shared.so libkamo_performance.so; do
+              grep -q "lib/$abi/$lib$" "$RUNNER_TEMP/files.txt" || { echo "::error::no $abi/$lib"; exit 1; }
+            done
+          done
+          "$(ls -d "$ANDROID_HOME"/build-tools/35* | tail -1)/aapt2" dump permissions "$apk" | tee "$RUNNER_TEMP/permissions.txt"
+          for p in INTERNET ACCESS_NETWORK_STATE REQUEST_INSTALL_PACKAGES; do
+            grep -q "android.permission.$p'" "$RUNNER_TEMP/permissions.txt" || { echo "::error::no $p"; exit 1; }
+          done
+
+      - name: Start the app on an emulator
+        run: tools/kamo_check_android.sh android/app/build/outputs/apk/debug/app-debug.apk
 
   windows-stub-build:
     runs-on: windows-latest

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KAMO's own additions to GBARecomp's shared manifest: online play and updates. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether the network is metered: updates then wait for the player's OK. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- KAMO's own updates. Android still asks the player each time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+        <receiver android:name="com.xaicon.kamoeu.InstallResult" android:exported="false" />
+    </application>
+</manifest>

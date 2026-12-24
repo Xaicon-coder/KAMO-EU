@@ -3715,7 +3715,7 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
             runtime_ui_extras.push_back(filter_item);
             static const RecompRuntimeUiItem half_rate_item{
                 KAMO_UI_KEY_HALF_RATE, "Graphics", "Half the frames",
-                "Draws one frame of every two, for a slow PC. The game keeps its speed; "
+                "Draws one frame of every two, for a slow device. The game keeps its speed; "
                 "movement looks less smooth.",
                 RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr};
             runtime_ui_extras.push_back(half_rate_item);

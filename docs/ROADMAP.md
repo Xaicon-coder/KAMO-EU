@@ -73,8 +73,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
   mappings for unusual controllers. Built and checked with the keyboard standing in for a gamepad;
   still to be checked with a real gamepad
 - [ ] Graphics levels (Options > Picture), from half the frames for a slow PC to HQ4x, and a short
-  performance test that chooses one the first time a new copy starts (Windows; to be checked on a
-  slow PC)
+  performance test that chooses one the first time a new copy starts (Windows and Android; to be
+  checked on a slow PC and on a phone)
 - [x] The three multiplayer sub-games with four consoles (test `subgames`)
 - [ ] Coverage of the whole game, including bosses
 - [ ] Full single-player playthrough without issues
@@ -147,6 +147,10 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [ ] Android: the app starts in its own files folder with the menu's assets and an OpenGL ES 2 menu
   sized for a phone (written; the published 1.0.0 APK lacks all of it; to be built and played on a
   device). HQ2x-HQ4x are not offered there yet
+- [ ] Updates on Android: KAMO downloads a release's `KAMO-EU-<version>-Android.apk`, checks it and
+  hands it to Android, which asks the player (written; to be tried on a device with two signed APKs)
+- [x] Android check on GitHub for every change: the app compiles around an empty game and opens its
+  menu on an emulator
 - [ ] macOS and Linux builds (the code, `tools/kamo_*.sh` and the build steps are in; not yet
   built or played on either system)
 - [ ] Updates on macOS and Linux (they do not check yet; new versions come from Releases)

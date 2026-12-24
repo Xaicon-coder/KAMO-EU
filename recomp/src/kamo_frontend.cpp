@@ -589,6 +589,7 @@ struct Front {
     bool message_bad = false;
     Updater updater;
     bool update_dismissed = false;  // "Not now" on the update bar: until KAMO opens again
+    bool metered = false, metered_known = false;  // Android: asked once, when a new version is found
     PerformanceTest test;
     bool first_test = false;    // a new copy: the performance test runs once, before the main menu
     bool test_from_options = false;
@@ -779,8 +780,11 @@ void draw_update_bar(Front& f) {
     const bool can_install = f.updater.can_self_update();
     if (!f.bar_since) f.bar_since = now;
 
-    // A newer release was found: KAMO updates by itself, unless the player asked to decide.
-    if (state == S::Available && can_install && !f.auto_update && !f.settings.ask_updates) {
+    // A newer release was found: KAMO updates by itself, unless the player asked to decide or pays
+    // for the network by the megabyte (a phone's mobile data).
+    if (state == S::Available && !f.metered_known) { f.metered = f.updater.metered(); f.metered_known = true; }
+    const bool asks = f.settings.ask_updates || f.metered;
+    if (state == S::Available && can_install && !f.auto_update && !asks) {
         f.auto_update = true;
         f.updater.download();
     }
@@ -799,10 +803,15 @@ void draw_update_bar(Front& f) {
     if (state == S::Ready && !f.install_failed) {
         if (!f.ready_since) f.ready_since = now;
         else if (now - f.ready_since > 1400) {
-            if (f.updater.launch_installer()) { f.quit = true; return; }
-            f.install_failed = true;
+            if (!f.updater.launch_installer()) f.install_failed = true;
+#if !defined(__ANDROID__)
+            else { f.quit = true; return; }
+#endif
+            f.ready_since = 0;
         }
     }
+    // Android asks the player before it installs; KAMO stays open until they accept.
+    if (state == S::Installing && f.updater.install_declined()) f.update_dismissed = true;
 
     // Fixed colours: the bar is light pink on every theme.
     const ImU32 ink = IM_COL32(84, 32, 70, 255);
@@ -826,7 +835,7 @@ void draw_update_bar(Front& f) {
         text_color = good;
         break;
     case S::Available:
-        if (can_install && !f.settings.ask_updates) {
+        if (can_install && !asks) {
             text = std::string(T("¡Versión nueva encontrada! ", "New version found! ")) + info.version;
         } else if (can_install) {
             text = std::string(T("Nueva versión ", "New version ")) + info.version + T(" disponible", " available");
@@ -853,6 +862,10 @@ void draw_update_bar(Front& f) {
                    T(", KAMO se abrirá solo", ", KAMO will reopen by itself");
             text_color = good;
         }
+        break;
+    case S::Installing:
+        text = T("Confirma la actualización en el aviso de Android", "Confirm the update in Android's prompt");
+        action = T("Ahora no", "Not now");
         break;
     case S::Failed:
         if (f.updater.download_failed()) {
@@ -924,6 +937,7 @@ void draw_update_bar(Front& f) {
         break;
     case S::UpToDate:
     case S::Ready:
+    case S::Installing:
         lit = blocks;
         sx = track_end;
         hop = std::fabs(std::sin(now / 130.0f)) * (state == S::Ready ? 12.0f : 6.0f);
@@ -962,6 +976,7 @@ void draw_update_bar(Front& f) {
         if (button(action, bwid)) {
             if (state == S::Failed) { f.bar_since = now; f.updater.retry(); }
             else if (state == S::Available && can_install) f.updater.download();
+            else if (state == S::Installing) { f.updater.abandon_install(); f.update_dismissed = true; }
             else f.updater.open_release_page();
         }
         if (state == S::Available) {
@@ -2398,10 +2413,10 @@ void screen_test(Front& f) {
     ImGui::Dummy(ImVec2(0, 16));
     heading(T("Prueba de rendimiento", "Performance test"));
     if (state == S::Running) {
-        centered_text(T("KAMO mide lo rápido que tu PC dibuja el juego para elegir el nivel gráfico. Tarda unos "
+        centered_text(T("KAMO mide lo rápido que tu dispositivo dibuja el juego para elegir el nivel gráfico. Tarda unos "
                         "segundos.",
-                        "KAMO measures how fast your PC draws the game to choose the graphics level. It takes a few "
-                        "seconds."));
+                        "KAMO measures how fast your device draws the game to choose the graphics level. It takes a "
+                        "few seconds."));
         ImGui::Dummy(ImVec2(0, 16));
         const float width = std::min(520.0f, ImGui::GetContentRegionAvail().x);
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + center_x(width));
@@ -2666,15 +2681,16 @@ void screen_options(Front& f) {
                 f.settings.graphics = "custom";
                 changed = true;
             }
-            hint(T("HQ2x-HQ4x suavizan los bordes del pixel art y usan más CPU.",
-                   "HQ2x-HQ4x smooth the edges of the pixel art and use more CPU."));
+            if (f.hqx)
+                hint(T("HQ2x-HQ4x suavizan los bordes del pixel art y usan más CPU.",
+                       "HQ2x-HQ4x smooth the edges of the pixel art and use more CPU."));
             if (ImGui::Checkbox(T("La mitad de los fotogramas", "Half the frames"), &f.settings.half_rate)) {
                 f.settings.graphics = "custom";
                 changed = true;
             }
-            hint(T("Solo al jugar solo: dibuja uno de cada dos fotogramas, para un PC lento. El juego mantiene su "
+            hint(T("Solo al jugar solo: dibuja uno de cada dos fotogramas, para un dispositivo lento. El juego mantiene su "
                    "velocidad.",
-                   "Playing alone only: draws one frame of every two, for a slow PC. The game keeps its speed."));
+                   "Playing alone only: draws one frame of every two, for a slow device. The game keeps its speed."));
             {
                 const char* colors[] = {T("Vivos", "Vivid"), T("Game Boy Advance", "Game Boy Advance"),
                                         T("GBA SP (luz frontal)", "GBA SP (front light)"),
@@ -2855,7 +2871,7 @@ void screen_options(Front& f) {
             ImGui::TextUnformatted(T("Tu ROM:", "Your ROM:"));
             ImGui::TextDisabled("%s", utf8(f.rom).c_str());
             if (button(T("Cambiar ROM", "Change ROM"), 220)) pick_rom(f);
-            if (f.updater.started()) {  // this copy updates itself (Windows, without RecompLauncher)
+            if (f.updater.started()) {  // this copy updates itself (Android; Windows without RecompLauncher)
                 ImGui::Spacing();
                 const char* choices[] = {T("Automáticas", "Install by themselves"),
                                          T("Avisarme y decido yo", "Tell me and I decide")};
@@ -2981,10 +2997,12 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
     f.screen = check_rom(f.rom).empty() ? Screen::Menu : Screen::Setup;
     note_online_copy(f);
     // Under RecompLauncher the launcher installs updates; KAMO does not update itself. Only
-    // Windows copies update themselves; on macOS and Linux the update bar never shows.
+    // Windows and Android copies update themselves; on macOS and Linux the update bar never shows.
 #if defined(_WIN32)
     const char* launcher = SDL_getenv("RECOMPLAUNCHER");
     if (!(launcher && launcher[0] == '1')) f.updater.start(std::filesystem::exists(app_dir / "unins000.exe"));
+#elif defined(__ANDROID__)
+    f.updater.start(true);
 #endif
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER) != 0) {
@@ -3072,6 +3090,12 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
                 continue;
             }
             if (f.capture_pad >= 0 && capture_pad_button(f, e)) continue;
+            // Android slows down an app left in the background, and the test with it: start it over.
+            if (e.type == SDL_APP_DIDENTERBACKGROUND && f.test.state() == PerformanceTest::State::Running)
+                f.test.cancel();
+            if (e.type == SDL_APP_DIDENTERFOREGROUND && f.screen == Screen::Test &&
+                f.test.state() == PerformanceTest::State::Idle)
+                begin_test(f, f.test_from_options);
             zoom_event(e, zoom_of(window));
             ImGui_ImplSDL2_ProcessEvent(&e);
             const bool pad = e.type == SDL_CONTROLLERBUTTONDOWN ||

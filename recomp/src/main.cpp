@@ -397,6 +397,10 @@ int kamo_main(int argc, char** argv) {
         args.push_back("--volume");
         args.push_back(std::to_string(kamo::load_settings(dir).volume));
     }
+#if defined(__ANDROID__)
+    // The performance test's program has no Java, which the menu asks for the system's language.
+    if (!performance_run)
+#endif
     kamo::setup_game_menu(options, dir, app_dir);
     // Alone the view may widen (Options or the in-game menu's True widescreen; --view-width sets
     // the starting width, 240 without it). Online it stays native.
@@ -445,11 +449,20 @@ extern "C" int SDL_main(int argc, char** argv) {
     mobile.game_config = "variants/b8kp/game.toml";
     mobile.program_name = "./KAMO";
     gbarecomp::mobile_prepare_process(args, mobile);
+    // Meant for recomp-ui's launcher, which KAMO does not use: the runtime itself refuses it, and
+    // the game would end as soon as it starts.
+    std::erase(args, std::string("--no-launcher"));
     std::vector<char*> list;
     list.reserve(args.size() + 1);
     for (auto& a : args) list.push_back(a.data());
     list.push_back(nullptr);
     return gbarecomp::mobile_run_with_stack(kamo_main, int(args.size()), list.data());
+}
+
+// The performance test's program (kamo_performance_android.c) starts the game here: in its own
+// process, in the folder the test made for it, with neither SDL's activity nor Java.
+extern "C" __attribute__((visibility("default"))) int kamo_performance_main(int argc, char** argv) {
+    return gbarecomp::mobile_run_with_stack(kamo_main, argc, argv);
 }
 #else
 int main(int argc, char** argv) { return kamo_main(argc, argv); }

@@ -63,8 +63,8 @@ const std::unordered_map<std::string, const char*>& spanish_texts() {
          "HQ2x-HQ4x redondean los bordes del pixel art y usan más CPU."},
         {"Sharp pixels", "Píxeles nítidos"},
         {"Half the frames", "La mitad de los fotogramas"},
-        {"Draws one frame of every two, for a slow PC. The game keeps its speed; movement looks less smooth.",
-         "Dibuja uno de cada dos fotogramas, para un PC lento. El juego mantiene su velocidad; el movimiento "
+        {"Draws one frame of every two, for a slow device. The game keeps its speed; movement looks less smooth.",
+         "Dibuja uno de cada dos fotogramas, para un dispositivo lento. El juego mantiene su velocidad; el movimiento "
          "se ve menos fluido."},
         {"Picture", "Imagen"},
         {"Screen colors", "Colores de pantalla"},
