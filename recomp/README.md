@@ -145,7 +145,9 @@ runs the same test suite as `tools/kamo_test.ps1` there.
 Code the game reaches but the recompiler missed is run by an interpreter fallback in
 single player and logged to `recomp_master_misses_B8KP.toml.frag` next to the executable.
 Review it, add genuine entries to `game.toml` and regenerate. Netplay refuses the fallback, so
-linked play needs that coverage.
+linked play needs that coverage. `python tools/kamo_find_functions.py <rom>` finds functions the
+recompiler missed by the pointers to them in the ROM (`--add` writes them to `game.toml`); it should
+find none after recompiling.
 
 ## Packaging
 

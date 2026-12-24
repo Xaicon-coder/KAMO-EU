@@ -5,7 +5,7 @@
 # All runs are windowless and muted. Output goes to --out-dir (default: $TMPDIR/kamo-test-<time>).
 # Works with the bash 3.2 that macOS ships.
 
-tests="boot link2 link4 subgames net-delay net-rollback peers4"
+tests="boot link2 link4 menus subgames net-delay net-rollback peers4"
 usage() {
     cat <<EOF
 Usage: tools/kamo_test.sh [--build-dir DIR] [--out-dir DIR] [--only TEST,...]
@@ -129,6 +129,18 @@ for n in 2 4; do
     [ "$code" = 0 ] && [ -z "$problem" ] && ok=1
     report "link$n" "$ok" "exit=$code $problem (screens: $out/link$n-seat*.ppm)"
 done
+
+# Four consoles wait on the game's menus, each on another page, where the game keeps looking for
+# other consoles. Matches used to stop there.
+if want menus; then
+    log="$out/menus.log"
+    "$probe" "$rom" none cold "$out/menus" 4 4200 "$inputs/menus.inputs" > "$log" 2>&1
+    code=$?
+    problem=$(first_problem "$log")
+    ok=0
+    [ "$code" = 0 ] && [ -z "$problem" ] && ok=1
+    report menus "$ok" "exit=$code $problem (screens: $out/menus-seat*.ppm)"
+fi
 
 # Four consoles open each multiplayer sub-game (Speed Eaters, Crackity Hack, Kirby Wave Ride)
 # from the Sub-Games menu and play it with scripted input. A missed function fails the run.

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- KAMO's own additions to GBARecomp's shared manifest: online play and updates. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Whether the network is metered: updates then wait for the player's OK. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -8,6 +9,10 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application>
+        <!-- singleTask, GBARecomp's choice, closes the game when the player comes back to KAMO by its
+             icon. This way Android brings back the game as they left it. -->
+        <activity android:name="org.gbarecomp.GbaSetupActivity" android:launchMode="singleTop"
+            tools:replace="android:launchMode" />
         <receiver android:name="com.xaicon.kamoeu.InstallResult" android:exported="false" />
     </application>
 </manifest>
