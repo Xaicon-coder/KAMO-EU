@@ -45,21 +45,31 @@ in_app() { adb shell run-as "$app" "$@"; }
 fail() {
     echo "::error::$1"
     in_app cat files/android-runtime.log || true
-    adb logcat -d -t 200 '*:E' || true
+    adb logcat -d -t 60 '*:S' SDL:V AndroidRuntime:E System.err:W libc:F linker:F DEBUG:F || true
     exit 1
 }
 
 adb install -r "$apk" > /dev/null
 adb logcat -c
-adb shell am start -W -n "$app/org.gbarecomp.GbaGameActivity"
-for _ in $(seq 30); do
-    if in_app cat files/android-runtime.log 2> /dev/null | grep "KAMO: latest release"; then answered=1; break; fi
-    sleep 2
+# GitHub's limit for one address (403, 429) counts as its answer: its own machines share theirs. The
+# emulator's network may come up after its screen, so the app gets three starts.
+for _ in 1 2 3; do
+    adb shell am start -W -n "$app/org.gbarecomp.GbaGameActivity" > /dev/null
+    for _ in $(seq 15); do
+        line=$(in_app cat files/android-runtime.log 2> /dev/null |
+            grep -E "KAMO: (latest release|could not check for updates)" | tr -d '\r' || true)
+        [ -n "$line" ] && break
+        sleep 2
+    done
+    echo "${line:-KAMO said nothing about updates}"
+    grep -qE "latest release [0-9]|server answered (403|429)$" <<< "$line" && { answered=1; break; }
+    adb shell am force-stop "$app"
+    sleep 10
 done
 [ "${answered:-0}" = 1 ] || fail "the menu got no answer about the latest release"
 sleep 3
 [ -n "$(adb shell pidof "$app")" ] || fail "KAMO closed by itself"
-echo "the menu is open and knows the latest release"
+echo "the menu is open and GitHub answered it"
 
 # As the app starts it: from its libraries' folder, in a folder of its own. Without a ROM the game
 # stops at it, and that is far enough: everything before it needed neither Java nor a window.

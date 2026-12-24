@@ -437,6 +437,7 @@ void Updater::start(bool installed) {
 #if defined(KAMO_SELF_UPDATE)
         std::string body, error;
         if (!http_get(kLatestApi, &body, nullptr, nullptr, &error)) {
+            std::fprintf(stderr, "KAMO: could not check for updates: %s\n", error.c_str());
             std::lock_guard<std::mutex> g(impl->lock);
             impl->error = error;
             impl->state = State::Failed;
