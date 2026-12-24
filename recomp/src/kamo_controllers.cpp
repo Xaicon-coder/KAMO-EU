@@ -39,9 +39,19 @@ DWORD WINAPI search(void*) {
     return 0;  // the DLL stays loaded: SDL uses it next
 }
 
-void use(const char* name, const char* value) {
+// For the KAMOs this one starts too, unless it is for the match only.
+void use(const char* name, const char* value, bool match_only) {
     SDL_SetHint(name, value);
-    _putenv_s(name, value);  // for the KAMOs this one starts
+    if (!match_only) _putenv_s(name, value);
+}
+
+void leave_out_directinput(bool match_only) {
+    use("SDL_DIRECTINPUT_ENABLED", "0", match_only);
+    // Only the names of keyboards and mice, which KAMO does not use; controllers connected
+    // later are noticed another way.
+    use("SDL_WINDOWS_DETECT_DEVICE_HOTPLUG", "0", match_only);
+    // Off in SDL unless asked for: it finds the older gamepads that only DirectInput would.
+    if (!std::getenv("SDL_JOYSTICK_WGI")) use("SDL_JOYSTICK_WGI", "1", match_only);
 }
 
 }  // namespace
@@ -51,15 +61,14 @@ void check_controller_search() {
     const HANDLE thread = CreateThread(nullptr, 0, search, nullptr, 0, nullptr);
     if (!thread) return;
     if (WaitForSingleObject(thread, kSearchLimitMs) == WAIT_TIMEOUT) {
-        use("SDL_DIRECTINPUT_ENABLED", "0");
-        // Only the names of keyboards and mice, which KAMO does not use; controllers connected
-        // later are noticed another way.
-        use("SDL_WINDOWS_DETECT_DEVICE_HOTPLUG", "0");
-        // Off in SDL unless asked for: it finds the older gamepads that only DirectInput would.
-        if (!std::getenv("SDL_JOYSTICK_WGI")) use("SDL_JOYSTICK_WGI", "1");
+        leave_out_directinput(false);
         std::fprintf(stderr, "KAMO: an input device does not answer; DirectInput is off this time\n");
     }
     CloseHandle(thread);  // a slow search ends by itself
+}
+
+void prepare_online_controllers() {
+    if (!std::getenv("SDL_DIRECTINPUT_ENABLED")) leave_out_directinput(true);
 }
 
 }  // namespace kamo
@@ -67,5 +76,6 @@ void check_controller_search() {
 #else
 namespace kamo {
 void check_controller_search() {}
+void prepare_online_controllers() {}
 }  // namespace kamo
 #endif

@@ -14,4 +14,9 @@ namespace kamo {
 // SDL starts. The player's own SDL_DIRECTINPUT_ENABLED wins. Does nothing on other systems.
 void check_controller_search();
 
+// Leaves both questions out of an online match, whatever the search did when KAMO started: SDL asks
+// again whenever a device is connected or removed, on the thread that runs the match, and the other
+// players drop one that is silent for 20 seconds. Call once the match is chosen, before its window.
+void prepare_online_controllers();
+
 }  // namespace kamo
