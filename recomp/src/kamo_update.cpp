@@ -28,6 +28,15 @@
 extern char** environ;  // handed to the menu child (posix_spawn)
 #endif
 
+#if defined(__ANDROID__)
+#include "kamo_android.h"
+#endif
+
+// The systems where KAMO updates itself.
+#if defined(_WIN32) || defined(__ANDROID__)
+#define KAMO_SELF_UPDATE 1
+#endif
+
 #ifndef KAMO_VERSION
 #define KAMO_VERSION "0.0.0"
 #endif
@@ -308,6 +317,24 @@ std::string check_installer(const std::filesystem::path& path, const UpdateInfo&
     if (!info.sha256.empty() && sha256_file(path) != info.sha256) return "checksum mismatch";
     return {};
 }
+#elif defined(__ANDROID__)
+using android::http_get;
+
+// The downloaded APK is the one the release lists. Android checks its signature itself.
+std::string check_installer(const std::filesystem::path& path, const UpdateInfo& info) {
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(path, ec);
+    if (ec || size < 4) return "empty download";
+    if (info.size && size != info.size) return "wrong size";
+    char magic[2] = {};
+    std::ifstream(path, std::ios::binary).read(magic, 2);
+    if (magic[0] != 'P' || magic[1] != 'K') return "not an APK";
+    if (!info.sha256.empty() && android::sha256_file(path) != info.sha256) return "checksum mismatch";
+    return {};
+}
+
+// Where the APK waits, in the app's own files.
+std::filesystem::path update_folder() { return std::filesystem::current_path() / "update"; }
 #endif
 
 }  // namespace
@@ -331,6 +358,48 @@ static void remove_update_leftovers() {
     }
     for (const auto& p : old) std::filesystem::remove(p, ec);
 #endif
+}
+
+UpdateInfo parse_release(const std::string& body, bool android) {
+    UpdateInfo info;
+    info.version = json_string(body, "tag_name");
+    if (!info.version.empty() && (info.version[0] == 'v' || info.version[0] == 'V'))
+        info.version.erase(0, 1);
+    info.page_url = kReleasePage;
+    for (std::size_t at = 0;;) {
+        std::size_t end = 0;
+        const auto key = body.find("\"browser_download_url\"", at);
+        const auto url = json_string(body, "browser_download_url", at, &end);
+        if (url.empty()) break;
+        // GitHub lists an asset's size and digest before its download url.
+        const auto asset_size = json_number(body, "size", at, key);
+        std::string asset_sha;
+        const auto d = body.rfind("\"digest\"", key);
+        if (d != std::string::npos && d >= at) {
+            const auto digest = json_string(body, "digest", d);
+            if (digest.rfind("sha256:", 0) == 0)
+                for (char c : digest.substr(7)) asset_sha += char(c >= 'A' && c <= 'F' ? c - 'A' + 'a' : c);
+        }
+        // Only files attached to this repository's own releases.
+        const bool ours = url.rfind(kDownloadPrefix, 0) == 0;
+        const auto ends = [&](const char* tail) {
+            const std::string t(tail);
+            return url.size() > t.size() && url.compare(url.size() - t.size(), t.size(), t) == 0;
+        };
+        const bool installer = android ? url.find("/KAMO-EU-") != std::string::npos && ends("-Android.apk")
+                                       : url.find("KAMO-EU-Setup-") != std::string::npos && ends(".exe");
+        if (ours && installer) {
+            info.installer_url = url;
+            info.size = asset_size;
+            info.sha256 = asset_sha;
+        } else if (ours && url.find("/KAMO-EU-") != std::string::npos && ends("-Windows-x64.zip")) {
+            info.zip_url = url;
+            info.zip_size = asset_size;
+            info.zip_sha256 = asset_sha;
+        }
+        at = end;
+    }
+    return info;
 }
 
 bool version_newer(const std::string& candidate, const std::string& current) {
@@ -365,7 +434,7 @@ void Updater::start(bool installed) {
     if (impl_ && impl_->worker.joinable()) impl_->worker.detach();
     impl_ = std::make_shared<Impl>();
     impl_->worker = std::thread([impl = impl_] {
-#if defined(_WIN32)
+#if defined(KAMO_SELF_UPDATE)
         std::string body, error;
         if (!http_get(kLatestApi, &body, nullptr, nullptr, &error)) {
             std::lock_guard<std::mutex> g(impl->lock);
@@ -373,49 +442,24 @@ void Updater::start(bool installed) {
             impl->state = State::Failed;
             return;
         }
-        UpdateInfo info;
-        info.version = json_string(body, "tag_name");
-        if (!info.version.empty() && (info.version[0] == 'v' || info.version[0] == 'V'))
-            info.version.erase(0, 1);
-        info.page_url = kReleasePage;
-        for (std::size_t at = 0;;) {
-            std::size_t end = 0;
-            const auto key = body.find("\"browser_download_url\"", at);
-            const auto url = json_string(body, "browser_download_url", at, &end);
-            if (url.empty()) break;
-            // GitHub lists an asset's size and digest before its download url.
-            const auto asset_size = json_number(body, "size", at, key);
-            std::string asset_sha;
-            const auto d = body.rfind("\"digest\"", key);
-            if (d != std::string::npos && d >= at) {
-                const auto digest = json_string(body, "digest", d);
-                if (digest.rfind("sha256:", 0) == 0)
-                    for (char c : digest.substr(7)) asset_sha += char(c >= 'A' && c <= 'F' ? c - 'A' + 'a' : c);
-            }
-            // Only files attached to this repository's own releases.
-            const bool ours = url.rfind(kDownloadPrefix, 0) == 0;
-            const auto ends = [&](const char* tail) {
-                const std::string t(tail);
-                return url.size() > t.size() && url.compare(url.size() - t.size(), t.size(), t) == 0;
-            };
-            if (ours && url.find("KAMO-EU-Setup-") != std::string::npos && ends(".exe")) {
-                info.installer_url = url;
-                info.size = asset_size;
-                info.sha256 = asset_sha;
-            } else if (ours && url.find("/KAMO-EU-") != std::string::npos && ends("-Windows-x64.zip")) {
-                info.zip_url = url;
-                info.zip_size = asset_size;
-                info.zip_sha256 = asset_sha;
-            }
-            at = end;
-        }
+#if defined(__ANDROID__)
+        const UpdateInfo info = parse_release(body, true);
+#else
+        const UpdateInfo info = parse_release(body, false);
+#endif
         std::lock_guard<std::mutex> g(impl->lock);
         impl->info = info;
         // Developer switch: KAMO_UPDATE_PRETEND_VERSION=0.0.1 checks as that version, to try an
         // update without publishing one.
         const char* pretend = std::getenv("KAMO_UPDATE_PRETEND_VERSION");
         const char* current = pretend && pretend[0] ? pretend : KAMO_VERSION;
-        impl->state = version_newer(info.version, current) ? State::Available : State::UpToDate;
+        bool newer = version_newer(info.version, current);
+#if defined(__ANDROID__)
+        if (info.installer_url.empty()) newer = false;  // a release for the other systems only
+        std::error_code ec;
+        if (!newer) std::filesystem::remove_all(update_folder(), ec);  // the APK this copy came from
+#endif
+        impl->state = newer ? State::Available : State::UpToDate;
         std::fprintf(stderr, "KAMO: latest release %s, this is %s\n", info.version.c_str(), current);
 #else
         impl->state = State::UpToDate;
@@ -430,7 +474,14 @@ bool Updater::can_self_update() const {
 }
 bool Updater::busy() const {
     const auto s = state();
-    return s == State::Downloading || s == State::Verifying || s == State::Ready;
+    return s == State::Downloading || s == State::Verifying || s == State::Ready || s == State::Installing;
+}
+bool Updater::metered() const {
+#if defined(__ANDROID__)
+    return android::metered_network();
+#else
+    return false;
+#endif
 }
 bool Updater::download_failed() const {
     if (!impl_) return false;
@@ -463,13 +514,21 @@ void Updater::download() {
     impl_->state = State::Downloading;
     if (impl_->worker.joinable()) impl_->worker.join();
     impl_->worker = std::thread([impl = impl_, info, portable] {
-#if defined(_WIN32)
+#if defined(KAMO_SELF_UPDATE)
         std::error_code ec;
+#if defined(__ANDROID__)
+        std::filesystem::create_directories(update_folder(), ec);
+        const auto path = update_folder() / "KAMO-EU.apk";
+        // The player said no to it earlier, or Android closed KAMO while they allowed the install.
+        const bool have = !info.sha256.empty() && std::filesystem::exists(path, ec) && check_installer(path, info).empty();
+#else
         const auto path = std::filesystem::temp_directory_path(ec) /
             (portable ? "KAMO-EU-" + info.version + "-Windows-x64.zip" : "KAMO-EU-Setup-" + info.version + ".exe");
+        const bool have = false;
+#endif
         std::string error;
-        bool ok;
-        {
+        bool ok = have;
+        if (!have) {
             std::ofstream file(path, std::ios::binary | std::ios::trunc);
             ok = file && http_get(portable ? info.zip_url : info.installer_url, nullptr, &file, &impl->progress, &error);
             if (ok) { file.close(); ok = !file.fail(); }
@@ -477,8 +536,12 @@ void Updater::download() {
         std::filesystem::path staged;
         if (ok) {
             impl->state = State::Verifying;
+#if defined(_WIN32)
             error = portable ? check_zip(path, info) : check_installer(path, info);
             if (error.empty() && portable) error = unpack_zip(path, staged);
+#else
+            error = check_installer(path, info);
+#endif
             ok = error.empty();
             if (!ok || portable) std::filesystem::remove(path, ec);  // never run a file that did not check out
         }
@@ -509,14 +572,51 @@ bool Updater::launch_installer() {
     const auto result = ShellExecuteW(nullptr, L"open", impl_->installer.wstring().c_str(), params,
                                       nullptr, SW_SHOWNORMAL);
     return reinterpret_cast<INT_PTR>(result) > 32;
+#elif defined(__ANDROID__)
+    if (!impl_ || impl_->state != State::Ready) return false;
+    if (impl_->worker.joinable()) impl_->worker.join();
+    impl_->state = State::Installing;
+    android::reset_install();
+    // Handing over tens of megabytes takes a moment: not on the menu's thread.
+    impl_->worker = std::thread([path = impl_->installer] { android::install_package(path); });
+    return true;
 #else
     return false;
+#endif
+}
+
+bool Updater::install_declined() {
+#if defined(__ANDROID__)
+    if (!impl_ || impl_->state != State::Installing) return false;
+    std::string error;
+    switch (android::install_state(&error)) {
+    case android::Install::Waiting: return false;
+    case android::Install::Declined: impl_->state = State::Available; return true;
+    case android::Install::Failed: break;
+    }
+    std::fprintf(stderr, "KAMO: update failed: %s\n", error.c_str());
+    std::lock_guard<std::mutex> g(impl_->lock);
+    impl_->error = error;
+    impl_->download_failed = true;
+    impl_->state = State::Failed;
+#endif
+    return false;
+}
+
+void Updater::abandon_install() {
+#if defined(__ANDROID__)
+    if (!impl_ || impl_->state != State::Installing) return;
+    if (impl_->worker.joinable()) impl_->worker.join();
+    android::abandon_install();
+    impl_->state = State::Available;
 #endif
 }
 
 void Updater::open_release_page() const {
 #if defined(_WIN32)
     ShellExecuteW(nullptr, L"open", widen(kReleasePage).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#elif defined(__ANDROID__)
+    android::open_url(kReleasePage);
 #endif
 }
 

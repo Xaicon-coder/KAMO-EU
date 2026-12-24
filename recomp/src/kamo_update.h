@@ -12,8 +12,11 @@
 //   opens the new KAMO and quits. The player's own files (settings, ROM path, saves, sign-in)
 //   are not in the zip and stay as they are.
 // When a release lacks the file a copy needs, the release page opens instead.
-// Only Windows copies update themselves: on macOS and Linux the menu does not start the
-// updater, and new versions come from the release page.
+// On Android the release's APK is downloaded and handed to Android, which asks the player before it
+// installs it over this copy and only takes one signed with the same key (kamo_android.h). A release
+// without an APK is not an update there, and on a metered network KAMO never downloads by itself.
+// macOS and Linux copies do not update themselves: the menu does not start the updater, and new
+// versions come from the release page.
 
 #include <filesystem>
 #include <memory>
@@ -24,7 +27,7 @@ namespace kamo {
 
 struct UpdateInfo {
     std::string version;        // "0.3.1"
-    std::string installer_url;  // KAMO-EU-Setup-<version>.exe
+    std::string installer_url;  // KAMO-EU-Setup-<version>.exe; on Android KAMO-EU-<version>-Android.apk
     std::string page_url;       // the release page
     std::string sha256;         // the installer's digest from the release, lowercase hex ("" if none)
     std::uint64_t size = 0;     // the installer's size from the release (0 if unknown)
@@ -33,9 +36,12 @@ struct UpdateInfo {
     std::uint64_t zip_size = 0;
 };
 
+// Reads GitHub's answer about a release; only files attached to KAMO's own releases count.
+UpdateInfo parse_release(const std::string& json, bool android);
+
 class Updater {
 public:
-    enum class State { Checking, UpToDate, Available, Downloading, Verifying, Ready, Failed };
+    enum class State { Checking, UpToDate, Available, Downloading, Verifying, Ready, Installing, Failed };
 
     // Starts the background check. `installed` is true for a copy set up by the installer.
     void start(bool installed);
@@ -51,6 +57,8 @@ public:
     bool download_failed() const;
     // True from the start of a download until the installer runs: the menu holds the game then.
     bool busy() const;
+    // Android: the network is one the player pays by the megabyte, so the download waits for their OK.
+    bool metered() const;
 
     // Downloads the installer in the background (state Downloading, then Ready or Failed).
     void download();
@@ -58,7 +66,13 @@ public:
     void retry();
     // Installed copy: runs the downloaded installer silently. Portable copy: swaps in the
     // unpacked files and opens the new KAMO. The caller quits right after a true.
+    // Android: hands the APK over and stays open in state Installing; an update the player accepts
+    // ends this process.
     bool launch_installer();
+    // Android, in state Installing: what became of it. True once the player has said no (state
+    // Available again, the download is kept); a failure becomes state Failed.
+    bool install_declined();
+    void abandon_install();
     void open_release_page() const;
 
     ~Updater();

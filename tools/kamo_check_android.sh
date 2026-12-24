@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Starts a debug APK of KAMO on an x86_64 Android emulator and checks what needs no ROM: the menu
+# opens and gets GitHub's answer about the latest release, and the performance test's program loads
+# the game's library and reaches the game. Made for GitHub's machines (.github/workflows/checks.yml);
+# it creates and deletes its own virtual device and needs the Android SDK in ANDROID_HOME.
+set -euo pipefail
+
+apk=${1:?usage: tools/kamo_check_android.sh <debug APK>}
+app=com.xaicon.kamoeu
+image="system-images;android-34;google_apis;x86_64"
+PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+
+[ -w /dev/kvm ] || sudo chmod 666 /dev/kvm
+sdkmanager --install emulator platform-tools "$image" > /dev/null
+echo no | avdmanager create avd --force --name kamo-check --package "$image" > /dev/null
+emulator -avd kamo-check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+    > emulator.log 2>&1 &
+emulator=$!
+cleanup() {
+    adb emu kill > /dev/null 2>&1 || true
+    kill "$emulator" 2> /dev/null || true
+    wait "$emulator" 2> /dev/null || true
+    avdmanager delete avd --name kamo-check > /dev/null 2>&1 || true
+}
+trap cleanup EXIT
+timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+adb root > /dev/null   # to start the game's screen, which is not exported, without a ROM
+sleep 3
+adb wait-for-device
+
+in_app() { adb shell run-as "$app" "$@"; }
+fail() {
+    echo "::error::$1"
+    in_app cat files/android-runtime.log || true
+    adb logcat -d -t 200 '*:E' || true
+    exit 1
+}
+
+adb install -r "$apk" > /dev/null
+adb logcat -c
+adb shell am start -W -n "$app/org.gbarecomp.GbaGameActivity"
+for _ in $(seq 30); do
+    if in_app cat files/android-runtime.log 2> /dev/null | grep "KAMO: latest release"; then answered=1; break; fi
+    sleep 2
+done
+[ "${answered:-0}" = 1 ] || fail "the menu got no answer about the latest release"
+sleep 3
+[ -n "$(adb shell pidof "$app")" ] || fail "KAMO closed by itself"
+echo "the menu is open and knows the latest release"
+
+# As the app starts it: from its libraries' folder, in a folder of its own. Without a ROM the game
+# stops at it, and that is far enough: everything before it needed neither Java nor a window.
+libraries=$(adb shell dumpsys package "$app" | sed -n 's/.*legacyNativeLibraryDir=//p' | head -n 1 | tr -d '\r')
+output=$(in_app sh -c "'mkdir -p files/check && cd files/check && $libraries/x86_64/libkamo_performance.so \
+    ../variants/b8kp/game.toml --no-launcher --performance-test --rom missing.gba --no-window --volume 0 \
+    --frames 600 --save test.sav --state-dir . 2>&1; echo exit=\$?'" || true)
+echo "$output"
+grep -q "ROM resolution failed" <<< "$output" && grep -q "exit=1" <<< "$output" ||
+    fail "the performance test's program did not reach the game"
+echo "the performance test's program reaches the game"

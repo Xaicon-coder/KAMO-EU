@@ -7,6 +7,11 @@ def python = providers.gradleProperty('python').orNull
 def pythonArguments = python ? ["-DPython3_EXECUTABLE=${python.replace('\\', '/')}".toString(),
                                 "-DPYTHON_EXECUTABLE=${python.replace('\\', '/')}".toString()] : []
 
+// -PkamoGenerated=<folder>: another recompiled game than generated/b8kp (the compile check on GitHub
+// links an empty one).
+def generated = providers.gradleProperty('kamoGenerated').orNull
+def generatedArguments = generated ? ["-DKAMO_GENERATED_DIR=${generated.replace('\\', '/')}".toString()] : []
+
 // The logo and icon under the names the menu looks for.
 def kamoImages = layout.buildDirectory.dir('generated/kamoImages').get().asFile
 tasks.register('stageKamoImages', Sync) {
@@ -43,7 +48,7 @@ ext.gbaGame = [
         '-DRNET_ENABLE_ICE=ON',
         '-DRNET_ICE_BUNDLE_STATIC=ON',
         '-DGBARECOMP_ENABLE_HQ2X=ON'
-    ] + pythonArguments,
+    ] + pythonArguments + generatedArguments,
     // KAMO's menu and in-game menu: the same assets/ layout as next to the desktop executable.
     payloadDirs: [
         [from: rootProject.file('../external/recomp-ui/assets/common/fonts'), into: 'assets/fonts'],
@@ -54,6 +59,19 @@ ext.gbaGame = [
     payloadVersion: '2',
 ]
 
+// The updater compares the version compiled into KAMO with the release's: the app must carry the same.
+def kamoVersion = (rootProject.file('../recomp/CMakeLists.txt').text =~ /project\(KAMORecomp VERSION ([\d.]+)/)[0][1]
+if (ext.gbaGame.versionName != kamoVersion)
+    throw new GradleException("versionName is ${ext.gbaGame.versionName}, but recomp/CMakeLists.txt says ${kamoVersion}")
+
 apply from: rootProject.file('../external/gbarecomp/platform/android/gbarecomp-app.gradle')
+
+// KAMO's own Java and permissions, next to GBARecomp's shared ones.
+android.sourceSets.main.java.srcDir 'src/main/java'
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    variant.sources.manifests.addStaticManifestFile('src/kamo/AndroidManifest.xml')
+}
+// The performance test's program (recomp/src/kamo_performance_android.cpp).
+android.defaultConfig.externalNativeBuild.cmake.targets 'kamo_performance'
 
 tasks.named('stageGbarecompPayload').configure { dependsOn('stageKamoImages') }

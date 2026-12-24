@@ -100,10 +100,10 @@ F1 / R3) chooses how the picture fills it:
   and narrow rooms keep black bars.
 
 **Graphics level.** **Options > Picture** also has one choice for how much work the picture is:
-**Low** (half the frames, for a slow PC), **Balanced** (sharp pixels), **High** (HQ2x), **Maximum**
-(HQ4x), or **Automatic**, which follows a performance test. On Windows a new copy of KAMO runs that
+**Low** (half the frames, for a slow device), **Balanced** (sharp pixels), **High** (HQ2x), **Maximum**
+(HQ4x), or **Automatic**, which follows a performance test. On Windows and Android a new copy of KAMO runs that
 test once, for a few seconds, after you choose your ROM; you can skip it, or run it again from the
-same page. A copy you already play keeps your settings (**Custom**).
+same page. A copy you already play keeps your settings (**Custom**). Android has no HQ2x-HQ4x yet, so its levels end at Balanced.
 
 **Picture.** **Options > Picture**, also in the in-game menu:
 - **Half the frames** (single player): draws one frame of every two; the game keeps its speed.
@@ -118,6 +118,8 @@ Online, each player picks their own. Options has the same three groups as the in
 
 **Updates.** On Windows KAMO looks for a new version when it opens and installs it by itself, or, with
 **Options > Game > Updates** on **Tell me and I decide**, waits for you to press **Update**.
+On Android it does the same with the release's APK, when there is one: Android itself asks you before it
+installs it, and on mobile data KAMO never downloads without asking.
 
 **Graphics card.** The processor draws the game; the graphics card only scales the picture to the
 window. On a PC with two (most gaming laptops) KAMO asks for the dedicated one. **Options >

@@ -15,6 +15,16 @@
 #endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#if defined(__ANDROID__)
+#include <dlfcn.h>
+#endif
 #endif
 
 #include "kamo_graphics.h"
@@ -46,13 +56,25 @@ void PerformanceTest::cancel() {
     impl_.reset();
 }
 
+using Run = PerformanceRun;
+
+double seconds_reported(const std::filesystem::path& output) {
+    // "bounded_window start_frame=0 ... seconds=0.883744 ..." (bounded_run without a window): the
+    // frames only, not the start.
+    std::ifstream in(output);
+    for (std::string text; std::getline(in, text);) {
+        const auto at = text.find(" seconds=");
+        if ((text.rfind("bounded_window", 0) == 0 || text.rfind("bounded_run", 0) == 0) && at != std::string::npos)
+            return std::strtod(text.c_str() + at + 9, nullptr);
+    }
+    return 0;
+}
+
 #if defined(_WIN32)
 namespace {
 
 constexpr int kFrames = 600;            // the game's first ten seconds
 constexpr double kStartupMs = 5000;     // loading the ROM and the filter's table, at most
-
-enum class Run { Measured, TooSlow, Failed, Stopped };
 
 // Runs the game once with HQ filter `hqx` (0 = none) and measures a frame. A run that would take
 // longer than `limit_ms` a frame is ended early.
@@ -112,19 +134,114 @@ Run run_game_once(const std::filesystem::path& rom, const std::filesystem::path&
     if (result != Run::Measured) return result;
     if (code != 0) return Run::Failed;
 
-    // "bounded_window start_frame=0 ... seconds=0.883744 ...": the frames only, not the start.
-    std::ifstream in(output);
-    for (std::string text; std::getline(in, text);) {
-        const auto at = text.find(" seconds=");
-        if (text.rfind("bounded_window", 0) != 0 || at == std::string::npos) continue;
-        cost = std::strtod(text.c_str() + at + 9, nullptr) * 1000 / kFrames;
-        if (cost > 0) return cost > limit_ms ? Run::TooSlow : Run::Measured;
-    }
+    cost = seconds_reported(output) * 1000 / kFrames;
+    if (cost > 0) return cost > limit_ms ? Run::TooSlow : Run::Measured;
     return Run::Failed;
 }
 
 }  // namespace
 
+void prepare_performance_run() {
+    _putenv_s("SDL_VIDEODRIVER", "dummy");
+    _putenv_s("SDL_AUDIODRIVER", "dummy");
+    _putenv_s("SDL_RENDER_DRIVER", "software");
+    _putenv_s("GBARECOMP_DIAGNOSTICS_DIR", ".");
+}
+#else
+PerformanceRun run_measured(const std::vector<std::string>& command, const std::filesystem::path& folder,
+                            double allowed_ms, const std::atomic<bool>& stop,
+                            const std::function<void(float)>& progress, double& seconds) {
+    const auto output = folder / "output.txt";
+    std::vector<char*> argv;
+    for (const auto& a : command) argv.push_back(const_cast<char*>(a.c_str()));
+    argv.push_back(nullptr);
+    const std::string dir = folder.string();
+    const int out = open(output.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (out < 0) return Run::Failed;
+    // The child ends itself after the allowed time, should KAMO end before it.
+    const unsigned alarm_s = unsigned(allowed_ms / 1000) + 2;
+    const pid_t pid = fork();
+    if (pid == 0) {  // only async-signal-safe calls until the game replaces this copy of KAMO
+        sigset_t none;
+        sigemptyset(&none);
+        sigprocmask(SIG_SETMASK, &none, nullptr);
+        signal(SIGALRM, SIG_DFL);
+        alarm(alarm_s);
+        if (chdir(dir.c_str()) != 0 || dup2(out, STDOUT_FILENO) < 0 || dup2(out, STDERR_FILENO) < 0) _exit(126);
+        execv(argv[0], argv.data());
+        _exit(127);
+    }
+    close(out);
+    if (pid < 0) return Run::Failed;
+
+    using Clock = std::chrono::steady_clock;
+    const auto begin = Clock::now();
+    Run result = Run::Measured;
+    int status = 0;
+    for (;;) {
+        const pid_t ended = waitpid(pid, &status, WNOHANG);
+        if (ended == pid) break;
+        if (ended < 0 && errno != EINTR) return Run::Failed;
+        const double elapsed = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
+        progress(float(std::min(1.0, elapsed / allowed_ms)));
+        if (stop) result = Run::Stopped;
+        else if (elapsed > allowed_ms) result = Run::TooSlow;
+        if (result != Run::Measured) {
+            kill(pid, SIGKILL);
+            while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+            return result;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return Run::Failed;
+    seconds = seconds_reported(output);
+    return seconds > 0 ? Run::Measured : Run::Failed;
+}
+
+void prepare_performance_run() {
+    setenv("SDL_VIDEODRIVER", "dummy", 1);
+    setenv("SDL_AUDIODRIVER", "dummy", 1);
+    setenv("GBARECOMP_DIAGNOSTICS_DIR", ".", 1);
+}
+
+#if defined(__ANDROID__)
+namespace {
+
+constexpr int kFrames = 600;            // the game's first ten seconds
+constexpr double kStartupMs = 5000;     // loading the ROM, at most
+
+// The folder Android unpacked the app's libraries into: the only one it may run a program from.
+std::filesystem::path library_folder() {
+    Dl_info info{};
+    if (!dladdr(reinterpret_cast<const void*>(&prepare_performance_run), &info) || !info.dli_fname) return {};
+    return std::filesystem::path(info.dli_fname).parent_path();
+}
+
+// The app's process cannot start itself again, so a small program in the app loads the same
+// libmain.so (kamo_performance_android.cpp). It has no Java and no window: the game runs headless,
+// where every frame is still drawn, and only its last scaling to the screen, the GPU's work, is
+// left out. There are no HQ filters to measure here.
+Run run_game_once(const std::filesystem::path& rom, const std::filesystem::path& folder, int, double limit_ms,
+                  const std::atomic<bool>& stop, const std::function<void(float)>& progress, double& cost) {
+    const auto libraries = library_folder();
+    if (libraries.empty()) return Run::Failed;
+    double seconds = 0;
+    const Run run = run_measured({(libraries / "libkamo_performance.so").string(),
+                                  (std::filesystem::current_path() / "variants" / "b8kp" / "game.toml").string(),
+                                  "--no-launcher", kPerformanceTestFlag, "--rom", rom.string(), "--no-window",
+                                  "--volume", "0", "--frames", std::to_string(kFrames), "--save",
+                                  (folder / "test.sav").string(), "--state-dir", folder.string()},
+                                 folder, kStartupMs + kFrames * limit_ms, stop, progress, seconds);
+    if (run != Run::Measured) return run;
+    cost = seconds * 1000 / kFrames;
+    return cost > limit_ms ? Run::TooSlow : Run::Measured;
+}
+
+}  // namespace
+#endif
+#endif
+
+#if defined(_WIN32) || defined(__ANDROID__)
 bool PerformanceTest::available() { return true; }
 
 void PerformanceTest::start(const std::filesystem::path& rom, bool hqx) {
@@ -132,8 +249,13 @@ void PerformanceTest::start(const std::filesystem::path& rom, bool hqx) {
     impl_ = std::make_shared<Impl>();
     impl_->worker = std::thread([impl = impl_.get(), rom, hqx] {  // cancel() joins it before impl_ goes
         std::error_code ec;
+#if defined(_WIN32)
         const auto folder = std::filesystem::temp_directory_path(ec) /
                             ("kamo-performance-" + std::to_string(GetCurrentProcessId()));
+#else
+        const auto folder = std::filesystem::current_path(ec) / "performance-test";  // the app's own files
+        std::filesystem::remove_all(folder, ec);
+#endif
         std::filesystem::create_directories(folder, ec);
 
         FrameCosts costs;
@@ -171,17 +293,9 @@ void PerformanceTest::start(const std::filesystem::path& rom, bool hqx) {
         impl->state = State::Done;
     });
 }
-
-void prepare_performance_run() {
-    _putenv_s("SDL_VIDEODRIVER", "dummy");
-    _putenv_s("SDL_AUDIODRIVER", "dummy");
-    _putenv_s("SDL_RENDER_DRIVER", "software");
-    _putenv_s("GBARECOMP_DIAGNOSTICS_DIR", ".");
-}
 #else
 bool PerformanceTest::available() { return false; }
 void PerformanceTest::start(const std::filesystem::path&, bool) {}
-void prepare_performance_run() {}
 #endif
 
 }  // namespace kamo
