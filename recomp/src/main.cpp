@@ -447,6 +447,9 @@ extern "C" int SDL_main(int argc, char** argv) {
     mobile.game_config = "variants/b8kp/game.toml";
     mobile.program_name = "./KAMO";
     gbarecomp::mobile_prepare_process(args, mobile);
+    // Meant for recomp-ui's launcher, which KAMO does not use: the runtime itself refuses it, and
+    // the game would end as soon as it starts.
+    std::erase(args, std::string("--no-launcher"));
     std::vector<char*> list;
     list.reserve(args.size() + 1);
     for (auto& a : args) list.push_back(a.data());

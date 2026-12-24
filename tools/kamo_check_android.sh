@@ -75,7 +75,7 @@ echo "the menu is open and GitHub answered it"
 # stops at it, and that is far enough: everything before it needed neither Java nor a window.
 libraries=$(adb shell dumpsys package "$app" | sed -n 's/.*legacyNativeLibraryDir=//p' | head -n 1 | tr -d '\r')
 output=$(in_app sh -c "'mkdir -p files/check && cd files/check && $libraries/x86_64/libkamo_performance.so \
-    ../variants/b8kp/game.toml --no-launcher --performance-test --rom missing.gba --no-window --volume 0 \
+    ../variants/b8kp/game.toml --performance-test --rom missing.gba --no-window --volume 0 \
     --frames 600 --save test.sav --state-dir . 2>&1; echo exit=\$?'" || true)
 echo "$output"
 grep -q "ROM resolution failed" <<< "$output" && grep -q "exit=1" <<< "$output" ||

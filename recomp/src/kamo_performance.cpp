@@ -228,7 +228,7 @@ Run run_game_once(const std::filesystem::path& rom, const std::filesystem::path&
     double seconds = 0;
     const Run run = run_measured({(libraries / "libkamo_performance.so").string(),
                                   (std::filesystem::current_path() / "variants" / "b8kp" / "game.toml").string(),
-                                  "--no-launcher", kPerformanceTestFlag, "--rom", rom.string(), "--no-window",
+                                  kPerformanceTestFlag, "--rom", rom.string(), "--no-window",
                                   "--volume", "0", "--frames", std::to_string(kFrames), "--save",
                                   (folder / "test.sav").string(), "--state-dir", folder.string()},
                                  folder, kStartupMs + kFrames * limit_ms, stop, progress, seconds);
