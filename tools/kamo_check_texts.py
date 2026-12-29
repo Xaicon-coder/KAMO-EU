@@ -90,9 +90,18 @@ def check_installer():
 def check_manifest():
     keys = set(re.findall(r'key == "(\w+)"', (SRC / "kamo_settings.cpp").read_text("utf-8")))
     manifest = json.loads((ROOT / "recomp/package/recomplauncher.json").read_text("utf-8"))
-    return [f"recomplauncher.json sets {name}, which kamo.ini does not have"
-            for config in manifest["config"] if any(f["path"].endswith("/kamo.ini") for f in config["file"])
-            for name in config["ensure"] if name.removeprefix("[kamo]/") not in keys]
+    names = []
+    for config in manifest["config"]:
+        if any(f["path"].endswith("/kamo.ini") for f in config["file"]):
+            names += config["ensure"]
+    for setting in manifest.get("settings", []):
+        names += setting.get("defaults", {})
+        names += [name for choice in setting.get("choices", []) for name in choice["set"]]
+        names += [setting["slider"]["key"]] if "slider" in setting else []
+    # RecompLauncher's form is section/key. With "[kamo]/key" it never finds the line, and appends
+    # one on every start that replaces the player's.
+    return [f"recomplauncher.json sets {name}: not kamo/<a key of kamo.ini>" for name in sorted(set(names))
+            if not name.startswith("kamo/") or name.removeprefix("kamo/") not in keys]
 
 
 def main():

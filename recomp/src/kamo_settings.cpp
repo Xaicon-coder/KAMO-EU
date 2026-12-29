@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -111,7 +112,11 @@ Settings load_settings(const std::filesystem::path& dir) {
     }
     // The menu offers one picture choice: older files could have both on, and widescreen wins.
     if (s.widescreen) s.stretch = false;
-    check_graphics(s);
+    // RecompLauncher's settings page writes only `graphics`: there the level wins over the filter
+    // and frames left in the file.
+    const char* launcher = std::getenv("RECOMPLAUNCHER");
+    if (launcher && launcher[0] == '1') apply_graphics(s, true);
+    else check_graphics(s);
     return s;
 }
 

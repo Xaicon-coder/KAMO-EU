@@ -319,6 +319,8 @@ int kamo_main(int argc, char** argv) {
     const std::string handed_rom = take_value(args, "--use-rom");
     if (!handed_rom.empty() && kamo::check_rom(std::filesystem::u8path(handed_rom)).empty())
         kamo::save_rom_path(dir, std::filesystem::u8path(handed_rom));
+    // --play: RecompLauncher's Play button goes into the game; quitting it opens the menu.
+    const bool play_now = take_flag(args, "--play");
     // --continue-online: resume the newest saved online match (command-line netplay).
     for (auto it = args.begin() + 1; it != args.end(); ++it) {
         if (*it != "--continue-online") continue;
@@ -343,7 +345,7 @@ int kamo_main(int argc, char** argv) {
     }
     options.netplay = netplay;
 
-    if (menu && !netplay->enabled && !kamo::run_frontend(args, options, dir, app_dir)) return 0;
+    if (menu && !netplay->enabled && !kamo::run_frontend(args, options, dir, app_dir, play_now)) return 0;
     if (netplay->enabled) kamo::prepare_online_controllers();
 
     // --hqx 2|3|4: the HQx image filter (Options > Display and sound passes it). The runtime does

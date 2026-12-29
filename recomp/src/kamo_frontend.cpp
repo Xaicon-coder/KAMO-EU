@@ -599,6 +599,7 @@ struct Front {
     // fill a window wider than the art, and the button plate.
     struct MenuArt { Texture hero, scene, wing_left, wing_right, button; } art;
     bool start_game = false;
+    bool play_now = false;      // --play: into the game, without waiting on the menu
     bool quit = false;
     int capture_key = -1;       // index into keys while waiting for a key press
     int capture_pad = -1;       // index into kPadButtons while waiting for a gamepad button
@@ -2408,6 +2409,7 @@ void screen_test(Front& f) {
         f.first_test = false;
         f.entered = g_nav_input;  // the buttons changed: focus the first one
     }
+    if (f.play_now && state != S::Running) { end_test(f); return; }  // no button to press
     ImGui::Dummy(ImVec2(0, 20));
     draw_logo(f, 360);
     ImGui::Dummy(ImVec2(0, 16));
@@ -2951,6 +2953,58 @@ void note_online_copy(Front& f) {
                     T(" (detalles en ", " (details in ") + KAMO_ONLINE_LOG + ").", true);
 }
 
+// The runtime's arguments for the game the menu's settings describe.
+void add_game_args(const Front& f, std::vector<std::string>& args, gbarecomp::RunOptions& options) {
+    args.push_back("--rom");
+    args.push_back(utf8(f.rom));
+    args.push_back("--scale");
+    args.push_back(std::to_string(f.settings.scale));
+    args.push_back("--volume");
+    args.push_back(std::to_string(f.settings.volume));
+    if (f.settings.fullscreen > 0) args.push_back("--fullscreen=" + std::to_string(f.settings.fullscreen));
+    // Screen colors and scanlines (the in-game menu changes them while playing).
+    static const char* const kScreens[] = {"raw", "unlit", "frontlit", "backlit"};
+    static const int kScanlineStrengths[] = {0, 25, 45, 65};  // as patch gbarecomp-0022
+    args.push_back("--screen");
+    args.push_back(kScreens[std::clamp(f.settings.colors, 0, 3)]);
+    args.push_back("--scanlines");
+    args.push_back(f.settings.scanlines > 0 ? "1" : "0");
+    if (f.settings.scanlines > 0) {
+        args.push_back("--scanline-strength");
+        args.push_back(std::to_string(kScanlineStrengths[std::clamp(f.settings.scanlines, 0, 3)]));
+    }
+    options.show_fps_by_default = f.settings.show_fps;
+    // Enhanced audio: the runtime reads it when the game starts (the in-game menu switches it live).
+#if defined(_WIN32)
+    _putenv_s("GBARECOMP_AUDIO_SHADOW", f.settings.enhanced_audio ? "1" : "0");
+#else
+    setenv("GBARECOMP_AUDIO_SHADOW", f.settings.enhanced_audio ? "1" : "0", 1);
+#endif
+    if (f.settings.stretch) {
+        args.push_back("--stretch");
+        args.push_back("1");
+    }
+    // Single player only: online matches never get a wider view.
+    const bool online = options.netplay && options.netplay->enabled;
+    if (f.settings.widescreen && !online) {
+        args.push_back("--view-width");
+        args.push_back(std::to_string(widescreen_width(f.settings.widescreen_distance)));
+    }
+    options.half_frame_rate = f.settings.half_rate && !online;
+    // Alone, the game window can be reshaped only with Stretch on (online windows always can).
+    options.freely_resizable_window = f.settings.stretch;
+    // The image filter: --linear-filter is the runtime's, --hqx KAMO's own (main.cpp takes it).
+    const ImageFilter& filter = image_filter(f.settings.filter);
+    if (filter.smooth) {
+        args.push_back("--linear-filter");
+        args.push_back("1");
+    }
+    if (filter.hqx) {
+        args.push_back("--hqx");
+        args.push_back(std::to_string(filter.hqx));
+    }
+}
+
 }  // namespace
 
 Language use_language(const std::filesystem::path& dir) {
@@ -2959,7 +3013,7 @@ Language use_language(const std::filesystem::path& dir) {
 }
 
 bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options,
-                  const std::filesystem::path& dir, const std::filesystem::path& app_dir) {
+                  const std::filesystem::path& dir, const std::filesystem::path& app_dir, bool play_now) {
     Front f;
     f.dir = dir;
     f.options = &options;
@@ -2981,8 +3035,8 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
     const ImageFilter& saved_filter = image_filter(f.settings.filter);
     f.settings.filter = saved_filter.hqx && !f.hqx ? "smooth" : saved_filter.id;
     // A new copy starts on "Automatic", with a performance test once it has its ROM. Whoever already
-    // had KAMO keeps their settings.
-    if (f.settings.first_run) {
+    // had KAMO keeps their settings, as does a fixed level picked in RecompLauncher before the first start.
+    if (f.settings.first_run && (f.settings.graphics == "custom" || f.settings.graphics == "auto")) {
         f.settings.graphics = "auto";
         f.first_test = PerformanceTest::available();
     }
@@ -2995,6 +3049,12 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
     std::snprintf(f.lan_host, sizeof(f.lan_host), "%s", f.settings.lan_host.c_str());
     f.rom = load_rom_path(dir);
     f.screen = check_rom(f.rom).empty() ? Screen::Menu : Screen::Setup;
+    f.play_now = play_now;
+    // --play: no menu window. A new copy first gets its performance test, which starts the game.
+    if (play_now && f.screen == Screen::Menu && !f.first_test) {
+        add_game_args(f, args, options);
+        return true;
+    }
     note_online_copy(f);
     // Under RecompLauncher the launcher installs updates; KAMO does not update itself. Only
     // Windows and Android copies update themselves; on macOS and Linux the update bar never shows.
@@ -3132,6 +3192,7 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
         ImGui::Begin("KAMO", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
         if (f.first_test && f.screen == Screen::Menu) begin_test(f, false);
+        else if (f.play_now && f.screen == Screen::Menu) f.start_game = true;
         if (f.screen != Screen::Menu) draw_backdrop(f);
         if (f.screen != f.shown) {
             f.came_from = f.shown;
@@ -3182,54 +3243,7 @@ bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options
     SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER);
     if (!f.start_game) return false;
 
-    args.push_back("--rom");
-    args.push_back(utf8(f.rom));
-    args.push_back("--scale");
-    args.push_back(std::to_string(f.settings.scale));
-    args.push_back("--volume");
-    args.push_back(std::to_string(f.settings.volume));
-    if (f.settings.fullscreen > 0) args.push_back("--fullscreen=" + std::to_string(f.settings.fullscreen));
-    // Screen colors and scanlines (the in-game menu changes them while playing).
-    static const char* const kScreens[] = {"raw", "unlit", "frontlit", "backlit"};
-    static const int kScanlineStrengths[] = {0, 25, 45, 65};  // as patch gbarecomp-0022
-    args.push_back("--screen");
-    args.push_back(kScreens[std::clamp(f.settings.colors, 0, 3)]);
-    args.push_back("--scanlines");
-    args.push_back(f.settings.scanlines > 0 ? "1" : "0");
-    if (f.settings.scanlines > 0) {
-        args.push_back("--scanline-strength");
-        args.push_back(std::to_string(kScanlineStrengths[std::clamp(f.settings.scanlines, 0, 3)]));
-    }
-    options.show_fps_by_default = f.settings.show_fps;
-    // Enhanced audio: the runtime reads it when the game starts (the in-game menu switches it live).
-#if defined(_WIN32)
-    _putenv_s("GBARECOMP_AUDIO_SHADOW", f.settings.enhanced_audio ? "1" : "0");
-#else
-    setenv("GBARECOMP_AUDIO_SHADOW", f.settings.enhanced_audio ? "1" : "0", 1);
-#endif
-    if (f.settings.stretch) {
-        args.push_back("--stretch");
-        args.push_back("1");
-    }
-    // Single player only: online matches never get a wider view.
-    const bool online = options.netplay && options.netplay->enabled;
-    if (f.settings.widescreen && !online) {
-        args.push_back("--view-width");
-        args.push_back(std::to_string(widescreen_width(f.settings.widescreen_distance)));
-    }
-    options.half_frame_rate = f.settings.half_rate && !online;
-    // Alone, the game window can be reshaped only with Stretch on (online windows always can).
-    options.freely_resizable_window = f.settings.stretch;
-    // The image filter: --linear-filter is the runtime's, --hqx KAMO's own (main.cpp takes it).
-    const ImageFilter& filter = image_filter(f.settings.filter);
-    if (filter.smooth) {
-        args.push_back("--linear-filter");
-        args.push_back("1");
-    }
-    if (filter.hqx) {
-        args.push_back("--hqx");
-        args.push_back(std::to_string(filter.hqx));
-    }
+    add_game_args(f, args, options);
     return true;
 }
 

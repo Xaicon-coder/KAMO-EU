@@ -15,7 +15,8 @@ namespace kamo {
 // settings, and for an online match `options.netplay` holds the room's launch. False quits.
 // `dir` holds the player's files (settings, saves), `app_dir` KAMO's own (assets, libraries).
 bool run_frontend(std::vector<std::string>& args, gbarecomp::RunOptions& options,
-                  const std::filesystem::path& dir, const std::filesystem::path& app_dir);
+                  const std::filesystem::path& dir, const std::filesystem::path& app_dir,
+                  bool play_now);  // --play: start the game without showing the menu (when the ROM is set)
 
 // Leaves the online room and closes the lobby connection opened by the menu, if any. Called
 // when an online match ends: the room must not stay listed while KAMO keeps running.
