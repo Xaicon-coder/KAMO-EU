@@ -232,25 +232,6 @@ void attach_parent_console() {
 }
 #endif
 
-// RecompLauncher owns {install}/recompdata and passes it in RECOMPLAUNCHER_DATA. Copy known player
-// data once from the old portable/exe directory, but never overwrite anything already in {data}.
-void migrate_player_data(const std::filesystem::path& old_dir, const std::filesystem::path& dir) {
-    static const char* const kFiles[] = {"kamo.ini", "rom.cfg", "keybinds.ini", "input.ini"};
-    static const char* const kFolders[] = {"saves", "netplay"};
-    std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    for (const char* name : kFiles) {
-        const auto from = old_dir / name, to = dir / name;
-        if (!std::filesystem::exists(to, ec) && std::filesystem::is_regular_file(from, ec))
-            std::filesystem::copy_file(from, to, ec);
-    }
-    for (const char* name : kFolders) {
-        const auto from = old_dir / name, to = dir / name;
-        if (std::filesystem::is_directory(from, ec) && !std::filesystem::exists(to, ec))
-            std::filesystem::copy(from, to, std::filesystem::copy_options::recursive, ec);
-    }
-}
-
 // --check: whether this copy of KAMO is complete. Opens no window and writes no file; needs no ROM.
 // Getting here already means that every DLL KAMO.exe imports was found. tools/kamo_check_package.ps1
 // runs it on the packaged KAMO.
@@ -304,7 +285,8 @@ int kamo_main(int argc, char** argv) {
     auto dir = app_dir;
     if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data) {
         dir = std::filesystem::absolute(std::filesystem::u8path(data)).lexically_normal();
-        if (dir != app_dir) migrate_player_data(app_dir, dir);
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
         // The runtime reads keybinds.ini and input.ini from config_dir: the files the menu writes.
         static std::string data_dir;
         data_dir = utf8_path(dir);
