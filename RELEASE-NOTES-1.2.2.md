@@ -5,9 +5,10 @@ device before you play together. `--continue-online` only resumes matches saved 
 
 ## Changed
 
-- **RecompLauncher:** KAMO no longer copies saves and settings from its own folder into the launcher's
-  data folder the first time it starts there; the launcher's rules do not allow it. Your files in KAMO's
-  folder stay where they are. To use them in the launcher, copy `saves` into the game's `recompdata` folder.
+- **RecompLauncher:** KAMO no longer copies older saves and settings, from its own folder or from next
+  to the ROM, into the launcher's data folder the first time it starts there; the launcher's rules do
+  not allow it. Those files stay where they are. To use KAMO's saves in the launcher, copy its `saves`
+  folder into the game's `recompdata` folder. Started without the launcher, nothing changes.
 
 The game itself plays the same as in 1.2.1.
 

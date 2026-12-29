@@ -144,9 +144,10 @@ std::string utf8_path(const std::filesystem::path& p) {
 
 // The game's save and save-state slots live in KAMO's own saves/ folder, not next to the ROM, so
 // they stay put when the ROM moves and the uninstaller can ask about them. The first time, the
-// save and slots that sat next to the ROM are copied in (the originals are left where they were).
+// save and slots that sat next to the ROM are copied in (the originals are left where they were),
+// except under RecompLauncher (copy_old false): its rules allow no copying of older files.
 // An explicit --save / --state-dir still wins.
-void use_saves_folder(std::vector<std::string>& args, const std::filesystem::path& dir) {
+void use_saves_folder(std::vector<std::string>& args, const std::filesystem::path& dir, bool copy_old) {
     const auto has = [&](const char* flag) { return std::find(args.begin(), args.end(), flag) != args.end(); };
     const auto saves = dir / "saves";
     const auto save = saves / "kirby-amazing-mirror.sav";
@@ -161,7 +162,7 @@ void use_saves_folder(std::vector<std::string>& args, const std::filesystem::pat
     std::filesystem::path rom;
     if (const auto it = std::find(args.begin(), args.end(), "--rom"); it != args.end() && it + 1 != args.end())
         rom = std::filesystem::u8path(*(it + 1));
-    if (!rom.empty() && !std::filesystem::exists(save, ec)) {
+    if (copy_old && !rom.empty() && !std::filesystem::exists(save, ec)) {
         auto old = rom;
         if (std::filesystem::exists(old.replace_extension(".sav"), ec) &&
             std::filesystem::copy_file(old, save, ec))
@@ -283,7 +284,9 @@ int kamo_main(int argc, char** argv) {
     if (argc == 2 && std::strcmp(argv[1], "--check") == 0) return check_copy(app_dir);
     // ...and where the player's are: the same folder, unless RecompLauncher gives another.
     auto dir = app_dir;
+    bool launcher_data = false;
     if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data) {
+        launcher_data = true;
         dir = std::filesystem::absolute(std::filesystem::u8path(data)).lexically_normal();
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);
@@ -373,7 +376,7 @@ int kamo_main(int argc, char** argv) {
     args.emplace_back();
 #endif
 
-    if (!performance_run) use_saves_folder(args, dir);
+    if (!performance_run) use_saves_folder(args, dir, !launcher_data);
     // The runtime's own default is full volume, which is very loud: without --volume (started
     // without the menu) use the player's setting, 10% unless they changed it.
     if (std::find(args.begin(), args.end(), "--volume") == args.end()) {
