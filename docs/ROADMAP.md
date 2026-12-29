@@ -10,7 +10,8 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [x] RecompLauncher save, settings and log paths are declared for backup and uninstall handling.
 - [x] The complete automated suite passes: boot, link2, link4, subgames, net-delay,
   net-rollback and peers4.
-- [x] Existing player data is migrated safely when started through RecompLauncher.
+- [x] Started through RecompLauncher, KAMO copies no older saves or settings into the launcher's data
+  folder (1.2.2, as its rules ask).
 - [ ] The Windows download starts on a PC without MSYS2: 1.0.0 lacks `SDL3.dll` and does not; 1.0.1
   ships it (to be checked with the packaged 1.0.1). Later packages are checked by
   `tools/kamo_check_package.ps1`, with an empty game on every change and with the real one before
