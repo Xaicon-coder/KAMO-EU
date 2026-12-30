@@ -16,7 +16,8 @@
   ],
   "start": {
     "program": ["KAMO.exe"],
-    "args": ["--use-rom", "{input:game}"]
+    "args": ["--use-rom", "{input:game}", "--play"],
+    "opens": "game"
   },
   "saves": [
     "{data}/saves",
@@ -27,10 +28,22 @@
     "{data}/netplay"
   ],
   "config": [
-    { "format": "ini", "file": [{ "path": "{data}/kamo.ini" }], "ensure": { "[kamo]/scale": "3", "[kamo]/volume": "10", "[kamo]/input_delay": "0", "[kamo]/online_to_single_save": "1" } },
+    { "format": "ini", "file": [{ "path": "{data}/kamo.ini" }], "ensure": { "kamo/scale": "3", "kamo/volume": "10", "kamo/input_delay": "0", "kamo/online_to_single_save": "1" } },
     { "format": "ini", "file": [{ "path": "{data}/rom.cfg" }], "ensure": {} },
     { "format": "ini", "file": [{ "path": "{data}/keybinds.ini" }], "ensure": {} },
     { "format": "ini", "file": [{ "path": "{data}/input.ini" }], "ensure": {} }
+  ],
+  "settings": [
+    {"id": "fullscreen", "label": "Window", "group": "Screen", "choices": [{"label": "Windowed", "set": {"kamo/fullscreen": "0"}}, {"label": "Borderless fullscreen", "set": {"kamo/fullscreen": "1"}}, {"label": "Exclusive fullscreen", "set": {"kamo/fullscreen": "2"}}], "defaults": {"kamo/fullscreen": "0"}},
+    {"id": "scale", "label": "Window size", "group": "Screen", "help": "The GBA's 240 x 160, multiplied.", "choices": [{"label": "1x", "set": {"kamo/scale": "1"}}, {"label": "2x", "set": {"kamo/scale": "2"}}, {"label": "3x", "set": {"kamo/scale": "3"}}, {"label": "4x", "set": {"kamo/scale": "4"}}, {"label": "5x", "set": {"kamo/scale": "5"}}, {"label": "6x", "set": {"kamo/scale": "6"}}], "defaults": {"kamo/scale": "3"}},
+    {"id": "picture", "label": "Picture", "group": "Screen", "help": "Widescreen shows more of each room, in single player only.", "choices": [{"label": "Original", "set": {"kamo/stretch": "0", "kamo/widescreen_beta": "0"}}, {"label": "Stretched", "set": {"kamo/stretch": "1", "kamo/widescreen_beta": "0"}}, {"label": "Widescreen (beta)", "set": {"kamo/stretch": "0", "kamo/widescreen_beta": "1"}}], "defaults": {"kamo/stretch": "0", "kamo/widescreen_beta": "0"}},
+    {"id": "graphics", "label": "Graphics level", "group": "Graphics", "help": "Automatic follows KAMO's performance test. Custom keeps the choices made in KAMO.", "choices": [{"label": "Automatic", "set": {"kamo/graphics": "auto"}}, {"label": "Low", "set": {"kamo/graphics": "low"}}, {"label": "Balanced", "set": {"kamo/graphics": "balanced"}}, {"label": "High", "set": {"kamo/graphics": "high"}}, {"label": "Maximum", "set": {"kamo/graphics": "max"}}, {"label": "Custom", "set": {"kamo/graphics": "custom"}}], "defaults": {"kamo/graphics": "auto"}},
+    {"id": "colors", "label": "Screen colors", "group": "Graphics", "choices": [{"label": "Vivid", "set": {"kamo/colors": "0"}}, {"label": "GBA", "set": {"kamo/colors": "1"}}, {"label": "GBA SP front light", "set": {"kamo/colors": "2"}}, {"label": "GBA SP backlight", "set": {"kamo/colors": "3"}}], "defaults": {"kamo/colors": "0"}},
+    {"id": "scanlines", "label": "Scanlines", "group": "Graphics", "choices": [{"label": "Off", "set": {"kamo/scanlines": "0"}}, {"label": "Light", "set": {"kamo/scanlines": "1"}}, {"label": "Medium", "set": {"kamo/scanlines": "2"}}, {"label": "Strong", "set": {"kamo/scanlines": "3"}}], "defaults": {"kamo/scanlines": "0"}},
+    {"id": "fps", "label": "Show frames per second", "group": "Graphics", "choices": [{"label": "Off", "set": {"kamo/show_fps": "0"}}, {"label": "On", "set": {"kamo/show_fps": "1"}}], "defaults": {"kamo/show_fps": "0"}},
+    {"id": "volume", "label": "Volume", "group": "Sound", "slider": {"key": "kamo/volume", "min": 0, "max": 100, "step": 5, "format": "%.0f"}, "defaults": {"kamo/volume": "10"}},
+    {"id": "enhanced-audio", "label": "Enhanced audio", "group": "Sound", "choices": [{"label": "Off", "set": {"kamo/enhanced_audio": "0"}}, {"label": "On", "set": {"kamo/enhanced_audio": "1"}}], "defaults": {"kamo/enhanced_audio": "0"}},
+    {"id": "language", "label": "Menu language", "group": "Game", "choices": [{"label": "System", "set": {"kamo/language": "auto"}}, {"label": "English", "set": {"kamo/language": "en"}}, {"label": "Español", "set": {"kamo/language": "es"}}, {"label": "Italiano", "set": {"kamo/language": "it"}}, {"label": "Français", "set": {"kamo/language": "fr"}}, {"label": "Deutsch", "set": {"kamo/language": "de"}}], "defaults": {"kamo/language": "auto"}}
   ],
   "folders": {
     "logs": [{ "path": "{data}/netplay" }]

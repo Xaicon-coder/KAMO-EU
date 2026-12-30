@@ -131,7 +131,9 @@ download's size and SHA-256 against the release: an installed copy runs the new 
 portable copy (the zip) swaps its own files for the new ones and opens again. Your settings, ROM
 path, saves and sign-in stay as they are. It also works from
 [RecompLauncher](https://github.com/elripalda/RecompLauncher): the release zip carries a
-`recomplauncher.json`, and the launcher hands KAMO the ROM and installs the updates. On macOS and
+`recomplauncher.json`, and the launcher hands KAMO the ROM and installs the updates. There Play goes
+straight into the game (quit it to reach the menu, online rooms included), and the main settings are on
+the game's page. On macOS and
 Linux KAMO does not check for updates: download new versions from the
 [releases](https://github.com/Xaicon-coder/KAMO-EU/releases) page, or build them from source.
 

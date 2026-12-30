@@ -76,7 +76,10 @@ ROM (in `build-stub/`; that build cannot play).
 Start `KAMO.exe` (`./KAMO` on Linux and macOS) with no arguments to open KAMO's menu
 (`recomp/src/kamo_frontend.cpp`): the first time it asks for the ROM, then offers Play alone,
 Play online and Options. Settings are kept next to the executable in `kamo.ini`, `rom.cfg` and
-`keybinds.ini`, or in the folder RecompLauncher passes in `RECOMPLAUNCHER_DATA`. KAMO's texts
+`keybinds.ini`, or in the folder RecompLauncher passes in `RECOMPLAUNCHER_DATA`. `--play`
+(RecompLauncher's Play button) starts the game without showing the menu; quitting opens it. The
+settings listed in `package/recomplauncher.json` write `kamo.ini`; under the launcher the
+graphics level there wins over the filter in the file. KAMO's texts
 follow the system language or the one chosen in Options > Display; `KAMO_LANG=en`, `es`, `it`,
 `fr` or `de` overrides both.
 `--rom <kirby.gba>` (or `--no-menu`) boots straight into the game. `--stretch 1` stretches the

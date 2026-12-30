@@ -147,6 +147,9 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [x] Windows build with MSYS2's UCRT64 toolchain, in place of the one MSYS2 has been retiring since
   March 2026: the same recompiled code, and every test passes
 - [x] RecompLauncher support (`recomplauncher.json` in the zip)
+- [ ] RecompLauncher's four support rows: Easy Setup, Straight to Game (`--play`), Game Settings and
+  Cloud Saves (in the manifest; needs the next release, then a check with the launcher itself).
+  Cloud saves on Android need RecompLauncher's save door in the app (not done)
 - [ ] RecompLauncher fixes, to be checked with the launcher itself: the menu finds its art, fonts and
   HQ filters next to KAMO.exe, and the game uses the keys and gamepad buttons kept in the data folder
 - [ ] Android: the app starts in its own files folder with the menu's assets and an OpenGL ES 2 menu
