@@ -116,6 +116,12 @@ jobs:
             recomp/src/kamo_graphics.cpp -o "$RUNNER_TEMP/graphics_test"
           "$RUNNER_TEMP/graphics_test"
 
+      - name: Old recordings
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Werror -Irecomp/src recomp/tests/recordings_test.cpp \
+            recomp/src/kamo_recordings.cpp -o "$RUNNER_TEMP/recordings_test"
+          "$RUNNER_TEMP/recordings_test"
+
       - name: Reading a release
         run: |
           g++ -std=c++20 -Wall -Wextra -Werror -Irecomp/src recomp/tests/update_test.cpp \

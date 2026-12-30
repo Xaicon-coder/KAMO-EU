@@ -184,6 +184,10 @@ the match started from. The previous file is kept as `.before-online.bak`.
 (`saves\kirby-amazing-mirror.sav`, `saves\states\`). A save that sat next to the ROM from an older
 version is copied there the first time. Uninstalling asks whether to delete them; by default they stay.
 
+**Recordings.** With **Options > Game > Record my games** on (off by default), KAMO records what you do when
+you play alone in `diagnostics/replays`, about 5 MB a minute, to send with a bug report. It deletes its
+recordings after a week.
+
 **When something fails**, KAMO says what happened and what to do, with an error code, and keeps a
 log of the room and the match in `netplay\online.log` next to `KAMO.exe` (`netplay/online.log`
 on macOS and Linux; send it with a bug report).

@@ -102,6 +102,7 @@ Settings load_settings(const std::filesystem::path& dir) {
         else if (key == "graphics") s.graphics = value;
         else if (key == "measured_graphics") s.measured_graphics = graphics_level(value) ? value : "";
         else if (key == "ask_updates") s.ask_updates = value == "1";
+        else if (key == "record_games") s.record_games = value == "1";
         else if (key == "gpu") s.gpu = gpu_choice(value);
         else if (key == "input_delay") s.input_delay = std::clamp(to_int(value, 0), 0, 10);
         else if (key == "kirby_color") s.kirby_color = value.size() == 6 ? value : "";
@@ -140,6 +141,7 @@ void save_settings(const std::filesystem::path& dir, const Settings& s) {
         << "graphics = " << s.graphics << "\n"
         << "measured_graphics = " << s.measured_graphics << "\n"
         << "ask_updates = " << (s.ask_updates ? 1 : 0) << "\n"
+        << "record_games = " << (s.record_games ? 1 : 0) << "\n"
         << "gpu = " << s.gpu << "\n"
         << "input_delay = " << s.input_delay << "\n"
         << "kirby_color = " << s.kirby_color << "\n"
