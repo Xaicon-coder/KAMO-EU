@@ -105,6 +105,16 @@ target_include_directories(kamo_generated PRIVATE
 target_compile_definitions(kamo_generated PRIVATE
     $<TARGET_PROPERTY:gbarecomp_runtime,INTERFACE_COMPILE_DEFINITIONS>)
 
+# Almost all of KAMO.exe is this code. With GCC on Windows -Os makes KAMO.exe a quarter smaller than
+# -O3 for 1-2% more time a frame alone and 4-5% with four consoles; elsewhere it is not measured.
+# -DKAMO_GENERATED_OPT=<option> tries another one.
+if(NOT DEFINED KAMO_GENERATED_OPT AND WIN32)
+    set(KAMO_GENERATED_OPT "-Os")
+endif()
+if(KAMO_GENERATED_OPT)
+    target_compile_options(kamo_generated PRIVATE ${KAMO_GENERATED_OPT})
+endif()
+
 set(KAMO_INCLUDES
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${KAMO_GBARECOMP_DIR}/src/armv4t"
@@ -153,6 +163,7 @@ target_sources(${KAMO_ANDROID_TARGET} PRIVATE src/kamo_frontend.cpp src/kamo_lan
                             src/kamo_language_de.cpp src/kamo_settings.cpp src/kamo_update.cpp
                             src/kamo_controllers.cpp src/kamo_kirby.cpp src/kamo_game_menu.cpp
                             src/kamo_gpu.cpp src/kamo_graphics.cpp src/kamo_performance.cpp
+                            src/kamo_recordings.cpp
                             src/kamo_widescreen.cpp)
 if(ANDROID)
     target_sources(main PRIVATE src/kamo_android.cpp)

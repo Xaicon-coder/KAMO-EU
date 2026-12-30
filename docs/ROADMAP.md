@@ -78,6 +78,11 @@ runtime used up to 0.1.x was retired in 0.2.x.
 - [ ] Graphics levels (Options > Picture), from half the frames for a slow PC to HQ4x, and a short
   performance test that chooses one the first time a new copy starts (Windows and Android; to be
   checked on a slow PC and on a phone)
+- [x] KAMO no longer records every single-player game (about 5 MB a minute, never deleted): it is an
+  option for bug reports, and recordings go after a week
+- [x] `KAMO.exe` a quarter smaller on Windows (205 to 152 MB): the recompiled game is built with `-Os`
+- [ ] Lighter on slow PCs, a picture scaled by the graphics card up to 4K, texture packs and mods:
+  plan and measurements in `docs/passaggio/grafica.md`
 - [x] The three multiplayer sub-games with four consoles (test `subgames`)
 - [x] Every function the ROM points to is recompiled (`tools/kamo_find_functions.py`, 1.2.0): matches
   stopped at the 500 or so that were not, for example on the game's menus (test `menus`)

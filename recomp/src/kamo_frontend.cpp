@@ -2886,6 +2886,14 @@ void screen_options(Front& f) {
                 hint(T("KAMO busca versiones nuevas al abrirse. Para jugar online todos necesitan la misma versión.",
                        "KAMO looks for new versions when it opens. To play online everyone needs the same version."));
             }
+            ImGui::Spacing();
+            changed |= ImGui::Checkbox(T("Grabar mis partidas (para informar de errores)",
+                                         "Record my games (for bug reports)"),
+                                       &f.settings.record_games);
+            hint(T("Solo al jugar en solitario. Ocupa unos 5 MB por minuto en diagnostics/replays, y KAMO borra las "
+                   "grabaciones al cabo de una semana.",
+                   "Only when playing alone. It takes about 5 MB a minute in diagnostics/replays, and KAMO deletes "
+                   "recordings after a week."));
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();

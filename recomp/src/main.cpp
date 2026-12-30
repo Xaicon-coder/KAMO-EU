@@ -37,6 +37,7 @@
 #include "kamo_game_menu.h"
 #include "kamo_gpu.h"
 #include "kamo_performance.h"
+#include "kamo_recordings.h"
 #include "kamo_settings.h"
 #include "kamo_update.h"
 #include "kamo_widescreen.h"
@@ -377,6 +378,10 @@ int kamo_main(int argc, char** argv) {
     args.push_back("--bios");
     args.emplace_back();
 #endif
+
+    // The runtime records every single-player game by default and never deletes the recordings.
+    options.diagnostic_replay_default = !performance_run && kamo::load_settings(dir).record_games;
+    if (!performance_run) kamo::remove_old_recordings(dir);
 
     if (!performance_run) use_saves_folder(args, dir, !launcher_data);
     // The runtime's own default is full volume, which is very loud: without --volume (started
