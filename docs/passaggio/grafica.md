@@ -46,9 +46,10 @@ corso. Un fotogramma dura 16,7 ms.
 - I filtri HQ costano 1,3-3,5 ms e circa 65-75 MB in più.
 - **Disco:** 207 MB installato, di cui 196 `KAMO.exe`; zip 79 MB, installer 52 MB, APK 56 MB. Il codice ricompilato è
   circa 158 dei 163 MB di codice del programma, ed è compilato con `-O3`.
-- **Disco mentre si gioca:** KAMO registra sempre una "diagnosi" della partita in `diagnostics/replays`, circa 5 MB al
-  minuto, con un tetto di 256 MB per la parte principale. Nel menu non c'è modo di spegnerla. Visto nella copia
-  installata su questo PC: 11 MB per poco più di due minuti.
+- **Disco mentre si gioca:** giocando da soli KAMO registra sempre una "diagnosi" della partita in `diagnostics/replays`,
+  circa 5 MB al minuto. Il tetto (256 MB per la parte principale) vale per una sola partita e le registrazioni delle
+  partite precedenti non vengono mai cancellate: **la cartella cresce senza limite** (letto nel codice, `session.cpp`).
+  Nel menu non c'è modo di spegnerla. Nella copia installata su questo PC: 11 MB per poco più di due minuti.
 - **Online:** ogni PC fa girare le consolle di tutti. In 4 giocatori la roadmap riporta 15,4 ms su un Ryzen 9 5900HS:
   è il caso più pesante, molto più della grafica.
 - **Non misurato:** PC debole, telefono vero, uso della scheda grafica, scene pesanti (boss), 4K.
