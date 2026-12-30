@@ -10,6 +10,7 @@ nelle pull request e nelle conversazioni di lavoro. "Non verificato" indica ciò
 |---|---|
 | Gioco: codice ricompilato, copertura, widescreen | [gioco.md](gioco.md) |
 | Menu, grafica, controller e lingue | [interfaccia.md](interfaccia.md) |
+| Grafica HD/4K e prestazioni (roadmap) | [grafica.md](grafica.md) |
 | Gioco online e LAN | [online.md](online.md) |
 | App Android | [android.md](android.md) |
 | Compilazione, pacchetti, release, aggiornamenti, RecompLauncher | [pubblicazione.md](pubblicazione.md) |
